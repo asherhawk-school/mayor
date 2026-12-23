@@ -167,6 +167,8 @@ export const BALANCE = {
     /** New buildings per day: at least this many, or a share of what is there. */
     buildingsPerDay: 2,
     buildingShare: 0.06,
+    /** The village that settles a map where nobody has ever lived, at most. */
+    founders: { people: 50, homes: 10, shops: 3, factories: 1 },
     /** Days a building must stand before it can be replaced by a bigger one. */
     upgradeAge: 8,
     /** Days a family puts up with having no home, or no money, before leaving. */

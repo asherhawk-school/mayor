@@ -37,8 +37,11 @@ const say = (text: string, tool: Tool | null = null) => () => ({ text, tool });
 const GOALS: Goal[] = [
   {
     title: 'Start the clock',
-    how: say('Press 1x at the top of the screen, or tap Space. People will wake up and go to work.'),
-    done: (w) => w.step >= FIRST_STEP + 3,
+    how: (w) =>
+      w.state.peak > 0
+        ? { text: 'Press 1x at the top of the screen, or tap Space. People will wake up and go to work.', tool: null }
+        : { text: 'Nobody lives here yet. Mark land for homes, and for shops or industry, along the same road. Then press 1x. The first families come at midnight.', tool: 'homes' },
+    done: (w) => w.state.peak > 0 && w.step >= FIRST_STEP + 3,
   },
   {
     title: 'Meet someone',

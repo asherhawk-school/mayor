@@ -2,9 +2,12 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SAVES } from '../src/config/view.ts';
 import { copyCity, createCity, type City } from '../src/sim/city.ts';
+import { goalView } from '../src/sim/goals.ts';
 import { createRng } from '../src/sim/rng.ts';
 import { SAVE_VERSION, makeSave, packWorld, readSave, type AnySave, type SaveRecord } from '../src/sim/save.ts';
+import type { Stroke } from '../src/sim/stroke.ts';
 import { foundTown } from '../src/sim/town.ts';
+import { World } from '../src/sim/world.ts';
 import type { Claim } from '../src/worker/cityLock.ts';
 import type { FromSim, ToSim } from '../src/worker/protocol.ts';
 import { SaveStore } from '../src/worker/saveStore.ts';
@@ -222,6 +225,37 @@ describe('saving a living town', () => {
     expect(sameData(packWorld(loaded), packWorld(played))).toBe(true);
     for (let i = 0; i < 300; i++) loaded.advance();
     expect(loaded.people.count).toBeGreaterThan(40);
+  });
+
+  /** A map drawn in the first version of the game, which had no people. */
+  function oldMap(...strokes: Stroke[]): World {
+    const drawn = new World(createCity(12));
+    for (const each of strokes) expect(drawn.apply(each).ok).toBe(true);
+    return readSave({ id: 'old', version: 1, kind: 'auto', name: 'Old Town', savedAt: 7, city: drawn.city });
+  }
+  const street = stroke('road', 54, 64, 74, 64);
+  const homes = stroke('homes', 55, 65, 61, 66);
+  const shops = stroke('shops', 65, 65, 69, 66);
+
+  it('brings an old map to life when it has land for homes and work', () => {
+    const w = oldMap(street, homes, stroke('homes', 55, 62, 74, 63), shops, stroke('industry', 70, 65, 73, 66));
+    expect(w.people.count).toBeGreaterThan(15);
+    expect(w.totals!.workers).toBeGreaterThan(5);
+    expect(w.state.rival).not.toBeNull();
+    const start = w.people.count;
+    for (let i = 0; i < 144 * 20; i++) w.advance();
+    expect(w.people.count).toBeGreaterThan(start);
+  });
+
+  it('waits for land when an old map has only roads, and says what is missing', () => {
+    const w = oldMap(street);
+    for (let i = 0; i < 144; i++) w.advance();
+    expect(w.people.count).toBe(0);
+    expect(JSON.stringify(goalView(w))).toContain('Nobody lives here yet');
+    w.apply(homes);
+    w.apply(shops);
+    for (let i = 0; i < 144; i++) w.advance();
+    expect(w.people.count).toBeGreaterThan(15);
   });
 
   it('opens a map saved by the first version of the game, with its land, roads, and money', async () => {

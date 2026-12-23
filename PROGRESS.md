@@ -168,6 +168,7 @@ All prices are in `src/config/balance.ts`.
 - A city open in two tabs would be saved over by whichever tab saved last. So the second tab gets its own copy, which is only saved once it is changed.
 - Each city has its own autosave, written after every change. The 10 newest are kept, along with any that are open in another tab. Named copies are never deleted automatically.
 - Saves hold the land itself, not just the seed, so changing the map generator later will not change old cities.
+- Maps from the first version had no people. When one has land for homes and for work along the same road, up to 50 people move in. Until then, the first goal says what is missing.
 
 ## Known bugs and limits
 

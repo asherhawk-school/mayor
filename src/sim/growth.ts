@@ -1,5 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import { clamp, orders, type Totals } from './economy.ts';
+import { firstFamilies } from './founders.ts';
 import { removeHousehold, settle } from './population.ts';
 import { Built } from './tiles.ts';
 import type { World } from './world.ts';
@@ -18,6 +19,7 @@ function roughly(w: World, amount: number): number {
 
 /** Once a day: builders build where there is a reason to, and families come and go. */
 export function growDay(w: World): void {
+  if (firstFamilies(w)) return;
   const totals = w.totals!;
   build(w, totals);
   upgrade(w, totals);

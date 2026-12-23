@@ -1,4 +1,6 @@
+import { FIRST_STEP } from './calendar.ts';
 import { copyCity, type City } from './city.ts';
+import { firstFamilies } from './founders.ts';
 import { MAX_HOUSEHOLDS, MAX_PEOPLE } from './people.ts';
 import type { WorldState } from './state.ts';
 import { BUILT_COUNT, TERRAIN_COUNT, isService } from './tiles.ts';
@@ -103,11 +105,14 @@ export function unpackWorld(save: WorldSave): World {
   return w;
 }
 
-/** An old map keeps its land, roads, zones, and money. People move in as the zones fill up. */
+/** An old map keeps its land, roads, zones, and money. Its first families move in right away if there is land for them. */
 function upgradeFrom1(record: SaveRecordV1): World {
   checkCity(record.city);
   const w = new World(copyCity(record.city));
   for (let tile = 0; tile < w.city.built.length; tile++) if (isService(w.city.built[tile])) w.construct(tile, 1);
+  w.step = FIRST_STEP;
+  w.roads.roadsChanged([]);
+  firstFamilies(w);
   w.afterLoad();
   return w;
 }
