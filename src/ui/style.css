@@ -1219,6 +1219,6 @@ kbd {
 }
 
 /* Focused only so that reading starts there. It is not something to press. */
-#ending-title:focus-visible {
+dialog h2:focus-visible {
   outline: none;
 }

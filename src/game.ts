@@ -21,7 +21,7 @@ import { ClockPanel } from './ui/clockPanel.ts';
 import { Controls } from './ui/controls.ts';
 import { CostLabel, describePlan } from './ui/costLabel.ts';
 import { Drawer } from './ui/drawer.ts';
-import { byId, count, dollars, setText, showNotice } from './ui/page.ts';
+import { byId, count, dollars, openAtTop, setText, showNotice } from './ui/page.ts';
 import { personContent, placeContent, type PersonActions } from './ui/personPanel.ts';
 import { Ambience, areaMix } from './ui/sound.ts';
 import { FpsMeter, describeStress } from './ui/speedTest.ts';
@@ -137,7 +137,7 @@ export class Game {
     byId('legend-close').addEventListener('click', () => this.showOverlay(null));
     byId('open-budget').addEventListener('click', () => this.togglePanel({ kind: 'budget' }));
     byId('open-cities').addEventListener('click', () => this.openCities());
-    byId('open-help').addEventListener('click', () => this.help.showModal());
+    byId('open-help').addEventListener('click', () => openAtTop(this.help));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.send({ type: 'save-now' });
     });
@@ -257,7 +257,7 @@ export class Game {
     this.clock.choose(this.stress ? 2 : 0);
     this.cities.close();
     document.body.classList.remove('loading');
-    if (isNew && cityKey === 1) this.help.showModal();
+    if (isNew && cityKey === 1) openAtTop(this.help);
     if (this.stress) this.startStressReadout(city);
   }
 

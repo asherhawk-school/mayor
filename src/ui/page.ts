@@ -33,3 +33,14 @@ export function showNotice(text: string, tone: 'good' | 'bad' = 'good'): void {
   byId('notices').replaceChildren(notice);
   setTimeout(() => notice.remove(), tone === 'bad' ? 6000 : 2600);
 }
+
+/** Opens a long window at its heading. Left alone, the browser scrolls down to the first button, which is at the bottom. */
+export function openAtTop(dialog: HTMLDialogElement): void {
+  if (!dialog.open) dialog.showModal();
+  const heading = dialog.querySelector('h2');
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus();
+  }
+  dialog.scrollTop = 0;
+}

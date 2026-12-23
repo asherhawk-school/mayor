@@ -1,5 +1,5 @@
 import type { ElectionResult } from '../sim/elections.ts';
-import { byId, count, el } from './page.ts';
+import { byId, count, el, openAtTop } from './page.ts';
 
 interface EndingActions {
   newCity(): void;
@@ -14,12 +14,7 @@ function open(title: string, body: Node[], buttons: HTMLButtonElement[]): void {
   byId('ending-body').replaceChildren(...body);
   byId('ending-actions').replaceChildren(...buttons);
   if (dialog.open) dialog.close();
-  dialog.showModal();
-  // The first button is at the bottom, and opening the window scrolls down to it. Start at the news instead.
-  const heading = byId('ending-title');
-  heading.tabIndex = -1;
-  heading.focus();
-  dialog.scrollTop = 0;
+  openAtTop(dialog);
 }
 
 function newCityButton(actions: EndingActions): HTMLButtonElement {
