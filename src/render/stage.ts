@@ -1,9 +1,12 @@
-import { Color, ConeGeometry, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Color, ConeGeometry, Fog, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { CAMERA, COLORS } from '../config/view.ts';
 import type { City } from '../sim/city.ts';
 import type { StrokePlan, Tool } from '../sim/stroke.ts';
 import type { TripBatch } from '../sim/trips.ts';
-import { heightOf, type PlaceView } from './buildings.ts';
+import type { PlaceView } from './buildings.ts';
+import { heightOf } from './models.ts';
+import { Sky } from './sky.ts';
+import { LIGHT } from './surface.ts';
 import { CameraRig } from './cameraRig.ts';
 import { CityLayers } from './cityLayers.ts';
 import { Crowd, type Spot } from './crowd.ts';
@@ -17,6 +20,13 @@ export class Stage {
   readonly canvas: HTMLCanvasElement;
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
+  readonly sky: Sky;
+  /** How fast the game is going, which decides how strong night looks. */
+  speed = 1;
+  /** Keeps the map light while the player builds. */
+  building = false;
+  private seed = 0;
+  private overlayOn = false;
   private readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.5, 600);
   private layers: CityLayers | null = null;
   private preview: Preview | null = null;
@@ -39,9 +49,8 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.scene.background = new Color(COLORS.desk);
     this.scene.fog = new Fog(COLORS.desk, 180, 420);
-    const sun = new DirectionalLight(0xfff3dc, 2.4);
-    sun.position.set(-0.6, 1, 0.35);
-    this.scene.add(new HemisphereLight(0xf4f8ff, 0xa89f86, 1.7), sun);
+    this.sky = new Sky(this.scene);
+    this.scene.add(this.sky.group);
     this.marker.visible = false;
     this.marker.renderOrder = 5;
     this.scene.add(this.marker);
@@ -52,6 +61,7 @@ export class Stage {
 
   showCity(city: City, places: PlaceView): void {
     this.places = places;
+    this.seed = city.seed;
     if (this.layers) {
       this.layers.show(city, places);
     } else {
@@ -76,6 +86,12 @@ export class Stage {
   showOverlay(values: Uint8Array | null): void {
     this.overlay?.show(values);
     this.layers?.flatten(values !== null);
+    this.overlayOn = values !== null;
+  }
+
+  /** Share of street lights that work, 0 to 1. */
+  setLamps(share: number): void {
+    LIGHT.uLamps.value = share;
   }
 
   /** Tiles on fire, and roads blocked by protesters. */
@@ -125,6 +141,8 @@ export class Stage {
     this.crowd?.update(this.clock, this.rig.view);
     const { places } = this;
     if (places) this.troubles?.update(this.time, (tile) => heightOf(places.kind[tile], places.level[tile]));
+    this.sky.update(this.clock, seconds, this.time, this.speed, this.seed, this.rig.view, this.building || this.overlayOn);
+    this.layers?.showLampLight(this.sky.night > 0.02 && !this.overlayOn);
     const { x, y, z } = this.rig.position();
     this.camera.position.set(x, y, z);
     this.camera.lookAt(this.rig.view.x, 0, this.rig.view.z);

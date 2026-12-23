@@ -60,6 +60,18 @@ export const TROUBLE_RAMP = [0xf7ecd0, 0xefb277, 0xd4663c, 0x8f1f1c] as const;
 /** For lines on charts, in this order. Checked for color blindness against the panel color. */
 export const SERIES_COLORS = ['#2a6fb0', '#c4622d'] as const;
 
+export const SKY = {
+  /** How strong nights look at 3x speed, and while building. 1 is a full night. */
+  nightAt3x: 0.7,
+  nightWhenBuilding: 0.35,
+  /** Share of days with some rain or snow. */
+  wetDays: 0.3,
+  drops: 2600,
+} as const;
+
+/** Sound is off until the player turns it on. */
+export const SOUND = { volume: 0.5 } as const;
+
 /** How many moving things are drawn at once. Only those near the middle of the view are shown. */
 export const CROWD = {
   maxPeople: 300,

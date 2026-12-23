@@ -17,6 +17,8 @@ export type Action =
   | { do: 'law'; id: LawId; on: boolean; areas: number[] | null }
   | { do: 'promise'; kind: PromiseKind; days: number }
   | { do: 'choose'; choice: number }
+  /** Hides or shows the tutorial goals. */
+  | { do: 'goals'; on: boolean }
   | { do: 'comeClean'; secret: number }
   | { do: 'borrow'; amount: number }
   | { do: 'repay'; amount: number };
@@ -25,6 +27,10 @@ export type Action =
 export function perform(w: World, action: Action): string | null {
   const { state } = w;
   if (state.over) return 'The game is over.';
+  if (action.do === 'goals') {
+    state.goalsOff = !action.on;
+    return null;
+  }
   state.lastActed = w.day;
   switch (action.do) {
     case 'tax':

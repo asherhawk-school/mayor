@@ -39,6 +39,9 @@ export const BALANCE = {
     secondsPerDay: 60,
     speeds: [0, 1, 3, 10],
     daysPerYear: 12,
+    /** A new city begins on an April morning. January is month 0. */
+    startMonth: 3,
+    startHour: 8,
     yearsPerElection: 4,
     minutesPerStep: 10,
   },
@@ -131,6 +134,8 @@ export const BALANCE = {
     factoryCost: 140,
     /** Factory orders swing this much above and below normal, over this many days. */
     orderSwing: 0.13,
+    /** The number of people at which a city feels the full swing. */
+    fullSwingAt: 600,
     orderDays: 38,
     startCash: 2_000,
     closeBelow: -1_500,
@@ -151,6 +156,8 @@ export const BALANCE = {
   },
 
   growth: {
+    /** No new factories open while orders are below this. */
+    ordersToOpen: 0.92,
     /** Families who would like to move in each day: a fixed number plus a share of the population. */
     familiesPerDay: 1.2,
     familiesPerPerson: 0.013,
@@ -276,6 +283,16 @@ export const BALANCE = {
     kept: 8,
     broken: -12,
   },
+
+  /** The tutorial. */
+  goals: {
+    jobLots: 4,
+    homeLots: 12,
+    sizes: [100, 175, 250],
+  },
+
+  /** The newspaper comes out once a season. */
+  paper: { daysBetween: 3, kept: 16 },
 
   trouble: {
     /** Nothing goes wrong until people have been warned for this many days. */

@@ -2,6 +2,7 @@ import type { Action } from '../sim/actions.ts';
 import type { City } from '../sim/city.ts';
 import type { CityHallReport } from '../sim/cityHall.ts';
 import type { DilemmaView } from '../sim/dilemmas.ts';
+import type { GoalView } from '../sim/goals.ts';
 import type { PersonDetail, PlaceDetail } from '../sim/describe.ts';
 import type { ElectionResult } from '../sim/elections.ts';
 import type { BudgetReport, MoodReport, NewsReport, OverlayKind } from '../sim/reports.ts';
@@ -67,6 +68,11 @@ export type FromSim =
       fires: number[];
       protests: number[];
       dilemma: DilemmaView | null;
+      goal: GoalView | null;
+      /** The day the latest newspaper came out, or null before the first. */
+      paper: number | null;
+      /** Share of street lights that work. */
+      lamps: number;
       trips: TripBatch | null;
       places: PlaceChanges | null;
     }

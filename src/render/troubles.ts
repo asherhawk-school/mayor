@@ -1,8 +1,8 @@
 import { BoxGeometry, Color, ConeGeometry, Group, IcosahedronGeometry, Matrix4, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2 } from '../sim/rng.ts';
-import { personShape, shade } from './crowd.ts';
+import { personShape } from './crowd.ts';
 import { Instances } from './instances.ts';
+import { join, paint, surface } from './surface.ts';
 
 const FLAMES = 7;
 const PUFFS = 6;
@@ -18,8 +18,8 @@ export class Troubles {
   private readonly size: number;
   private readonly flames = new Instances(new ConeGeometry(0.16, 0.5, 5).translate(0, 0.25, 0), new MeshBasicMaterial(), 40 * FLAMES);
   private readonly smoke = new Instances(new IcosahedronGeometry(0.2, 0), new MeshLambertMaterial({ transparent: true, opacity: 0.55, depthWrite: false }), 40 * PUFFS);
-  private readonly marchers = new Instances(personShape(), new MeshLambertMaterial({ vertexColors: true }), 10 * MARCHERS);
-  private readonly signs = new Instances(signShape(), new MeshLambertMaterial({ vertexColors: true }), 10 * MARCHERS);
+  private readonly marchers = new Instances(personShape(), surface(), 10 * MARCHERS);
+  private readonly signs = new Instances(signShape(), surface(), 10 * MARCHERS);
   private fires: number[] = [];
   private protests: number[] = [];
 
@@ -28,7 +28,6 @@ export class Troubles {
     this.group.add(this.flames.mesh, this.smoke.mesh, this.marchers.mesh, this.signs.mesh);
   }
 
-  /** `heights` is how tall each burning building is. */
   show(fires: number[], protests: number[]): void {
     this.fires = fires.slice(0, 40);
     this.protests = protests.slice(0, 10);
@@ -77,10 +76,10 @@ export class Troubles {
 }
 
 function signShape() {
-  const stick = shade(new BoxGeometry(0.015, 0.34, 0.015).translate(0, 0.32, 0.05), 0x8a6a45);
-  const board = shade(new BoxGeometry(0.19, 0.13, 0.015).translate(0, 0.52, 0.05), 0xfaf6ea);
-  const words = shade(new BoxGeometry(0.13, 0.03, 0.018).translate(0, 0.53, 0.05), 0xc8443a);
-  return mergeGeometries([stick, board, words]);
+  const stick = paint(new BoxGeometry(0.015, 0.34, 0.015).translate(0, 0.32, 0.05), 0x8a6a45);
+  const board = paint(new BoxGeometry(0.19, 0.13, 0.015).translate(0, 0.52, 0.05), 0xfaf6ea);
+  const words = paint(new BoxGeometry(0.13, 0.03, 0.018).translate(0, 0.53, 0.05), 0xc8443a);
+  return join([stick, board, words]);
 }
 
 const matrix = new Matrix4();

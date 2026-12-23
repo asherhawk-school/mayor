@@ -6,6 +6,7 @@ import { cityHallReport } from '../sim/cityHall.ts';
 import { describePerson, describePlace } from '../sim/describe.ts';
 import { LawPreviews } from '../sim/laws.ts';
 import { dilemmaView } from '../sim/dilemmas.ts';
+import { goalView } from '../sim/goals.ts';
 import { budgetReport, moodReport, newsReport, overlay, type OverlayKind } from '../sim/reports.ts';
 import { makeSave, readSave, type SaveInfo, type SaveRecord } from '../sim/save.ts';
 import { fillCity } from '../sim/stress.ts';
@@ -130,6 +131,7 @@ export class SimHost {
       }
       case 'panel':
         this.panel = message.panel;
+        if (message.panel) this.sawPanel(message.panel.kind);
         return this.sendPanel();
       case 'overlay':
         this.overlay = message.kind;
@@ -236,6 +238,9 @@ export class SimHost {
       fires: world.state.fires.filter(({ began }) => began <= world.step).map(({ tile }) => tile),
       protests: world.state.protests.map(({ tiles }) => tiles[0]),
       dilemma: dilemmaView(world),
+      goal: goalView(world),
+      paper: world.state.editions.at(-1)?.day ?? null,
+      lamps: Math.min(1, world.state.money.funding.roads),
       trips: world.trips?.take() ?? null,
       places: changed.length > 0 ? this.placeChanges(changed) : null,
     });
@@ -249,6 +254,14 @@ export class SimHost {
     while (this.electionsShown < elections.length) this.post({ type: 'election', result: elections[this.electionsShown++] });
     if (reachedGoal && !this.goalShown) this.post({ type: 'goal' });
     this.goalShown = reachedGoal;
+  }
+
+  /** Some tutorial goals are about finding the right screen. */
+  private sawPanel(kind: PanelRequest['kind']): void {
+    const { seen } = this.world.state;
+    if (seen.includes(kind)) return;
+    seen.push(kind);
+    this.tick();
   }
 
   private sendOverlay(): void {

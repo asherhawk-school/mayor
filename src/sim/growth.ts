@@ -46,7 +46,7 @@ function build(w: World, totals: Totals): void {
   openLots(w, Built.Shops, Math.min(most(Built.Shops), wantedShops) * climate(w));
   const labor = totals.workers + totals.jobless;
   const wantedJobs = labor * 0.07 + 3 + totals.jobless * 0.6 - totals.openJobs;
-  if (orders(w) > 0.92) openLots(w, Built.Industry, Math.min(most(Built.Industry), wantedJobs / buildings.factoryStartJobs) * climate(w));
+  if (orders(w) > growth.ordersToOpen) openLots(w, Built.Industry, Math.min(most(Built.Industry), wantedJobs / buildings.factoryStartJobs) * climate(w));
 }
 
 /** Puts up buildings on empty zoned land, preferring lots that are close to town. */

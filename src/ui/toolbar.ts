@@ -116,6 +116,11 @@ export class Toolbar {
     byId('hint').textContent = TOOLS.find((tool) => tool.hand === hand)!.hint;
   }
 
+  /** Marks the tool the tutorial is talking about. */
+  suggest(hand: Hand): void {
+    for (const [key, button] of this.buttons) button.classList.toggle('next', hand !== null && key === hand);
+  }
+
   setUndoCount(edits: number): void {
     this.undoButton.disabled = edits === 0;
   }

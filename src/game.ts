@@ -4,11 +4,13 @@ import { Stage } from './render/stage.ts';
 import type { Action } from './sim/actions.ts';
 import type { City } from './sim/city.ts';
 import type { PersonDetail } from './sim/describe.ts';
+import type { GoalView } from './sim/goals.ts';
 import { planStroke, type Stroke, type TilePoint } from './sim/stroke.ts';
 import { BudgetPanel } from './ui/budgetPanel.ts';
 import { CitiesDialog, randomSeed } from './ui/citiesDialog.ts';
 import { CityHallPanel } from './ui/cityHallPanel.ts';
 import { DilemmaCard } from './ui/dilemmaCard.ts';
+import { GoalCard } from './ui/goalCard.ts';
 import { NewsFeed } from './ui/newsFeed.ts';
 import { NewsPanel } from './ui/newsPanel.ts';
 import type { OverlayKind } from './sim/reports.ts';
@@ -21,6 +23,7 @@ import { CostLabel, describePlan } from './ui/costLabel.ts';
 import { Drawer } from './ui/drawer.ts';
 import { byId, count, dollars, setText, showNotice } from './ui/page.ts';
 import { personContent, placeContent, type PersonActions } from './ui/personPanel.ts';
+import { Ambience, areaMix } from './ui/sound.ts';
 import { FpsMeter, describeStress } from './ui/speedTest.ts';
 import { Toolbar, type Hand } from './ui/toolbar.ts';
 import type { FromSim, PanelData, PanelRequest, PlaceChanges, ToSim } from './worker/protocol.ts';
@@ -61,6 +64,12 @@ export class Game {
   private readonly hall = new CityHallPanel((action) => this.act(action), (card) => this.dilemma.open(card));
   private readonly dilemma = new DilemmaCard((choice) => this.act({ do: 'choose', choice }));
   private readonly paper = new NewsPanel((tile) => this.lookAt(tile));
+  private readonly goal = new GoalCard(() => this.showGoals(false));
+  private readonly sound = new Ambience();
+  private sinceSound = 0;
+  /** The day of the newest newspaper the player has opened. */
+  private paperRead: number | null = null;
+  private lastSpeed = 1;
   private readonly news = new NewsFeed((tile) => this.lookAt(tile));
   /** The map view the player picked, and the one on screen. They differ while a tool shows its own. */
   private chosenOverlay: OverlayKind | null = null;
@@ -113,6 +122,11 @@ export class Game {
     };
     byId('open-hall').addEventListener('click', () => this.togglePanel({ kind: 'hall' }));
     byId('open-news').addEventListener('click', () => this.togglePanel({ kind: 'news' }));
+    byId('sound').addEventListener('click', () => this.toggleSound());
+    byId('show-goals').addEventListener('click', () => {
+      this.showGoals(true);
+      this.help.close();
+    });
     byId('open-mood').addEventListener('click', () => this.togglePanel({ kind: 'mood' }));
     byId('legend-close').addEventListener('click', () => this.showOverlay(null));
     byId('open-budget').addEventListener('click', () => this.togglePanel({ kind: 'budget' }));
@@ -156,6 +170,9 @@ export class Game {
         this.over = message.over;
         this.stage.showTroubles(message.fires, message.protests);
         // A speed test never stops to ask questions.
+        this.stage.setLamps(message.lamps);
+        if (!this.stress) this.showGoal(message.goal);
+        this.markPaper(message.paper);
         if (!this.stress && this.dilemma.update(message.over ? null : message.dilemma)) this.stopTime();
         setText('feelings', `Happiness ${Math.round(message.happiness)}${message.poll === null ? '' : `, poll ${Math.round(message.poll * 100)}%`}`);
         setText('money', dollars(message.money));
@@ -168,6 +185,7 @@ export class Game {
           city.built[tile] = message.built[i];
         });
         this.stage.refreshTiles(message.tiles);
+        this.sound.thud();
         this.previewKey = '';
         return;
       }
@@ -221,6 +239,8 @@ export class Game {
     this.chosenOverlay = this.overlay = null;
     byId('legend').hidden = true;
     this.news.clear();
+    this.goal.reset();
+    this.paperRead = null;
     this.step = this.stage.clock = step;
     this.places = { kind: new Uint8Array(city.built.length), level: new Uint8Array(city.built.length) };
     this.takePlaces(places);
@@ -305,7 +325,8 @@ export class Game {
       this.drawer.show('mood', 'Mood', [this.mood.element]);
     } else if (data.kind === 'news') {
       this.selected = null;
-      this.paper.update(data.news);
+      this.paper.update(data.news, this.city!.name);
+      this.paperRead = data.news.editions[0]?.day ?? null;
       this.drawer.show('news', 'News', [this.paper.element]);
     } else if (data.kind === 'hall') {
       this.selected = null;
@@ -387,7 +408,48 @@ export class Game {
     return wasBuilding;
   }
 
+  // ---- Goals, news, and sound ----
+
+  private showGoals(on: boolean): void {
+    this.act({ do: 'goals', on });
+  }
+
+  private showGoal(goal: GoalView | null): void {
+    const finished = this.goal.update(goal);
+    this.toolbar.suggest(goal?.tool ?? null);
+    if (!finished) return;
+    showNotice(`Done: ${finished[0].toLowerCase()}${finished.slice(1)}`);
+    this.sound.chime();
+  }
+
+  /** A dot on the News button when there is a newspaper the player has not opened. */
+  private markPaper(day: number | null): void {
+    if (this.panel?.kind === 'news') this.paperRead = day;
+    byId('open-news').classList.toggle('fresh', day !== null && day !== this.paperRead);
+  }
+
+  private toggleSound(): void {
+    const on = this.sound.toggle();
+    const button = byId('sound');
+    button.setAttribute('aria-pressed', String(on));
+    button.title = on ? 'Turn sound off' : 'Turn sound on';
+  }
+
+  private updateSound(seconds: number): void {
+    this.sinceSound += seconds;
+    if (this.sinceSound < 0.25 || !this.sound.isOn || !this.city) return;
+    this.sinceSound = 0;
+    const { x, z, distance } = this.stage.rig.view;
+    const { night, weather } = this.stage.sky;
+    this.sound.update(areaMix(this.city, this.places, x, z, distance), night, Math.max(weather.rain, weather.snowfall * 0.15), this.clock.speed > 0);
+  }
+
   private frame(seconds: number): void {
+    // A paused city keeps the light it had.
+    if (this.clock.speed > 0) this.lastSpeed = this.clock.speed;
+    this.stage.speed = this.lastSpeed;
+    this.stage.building = this.hand !== null;
+    this.updateSound(seconds);
     this.controls.update(seconds);
     this.moveClock(seconds);
     this.followPointer();

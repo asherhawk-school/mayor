@@ -1,10 +1,10 @@
-import { BoxGeometry, BufferAttribute, Color, Group, Matrix4, MeshLambertMaterial, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BoxGeometry, Color, Group, Matrix4, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { CROWD } from '../config/view.ts';
 import { By } from '../sim/people.ts';
 import { TRIP_FIELDS, type TripBatch } from '../sim/trips.ts';
 import type { View } from './cameraRig.ts';
 import { Instances } from './instances.ts';
+import { LAMP, join, paint, surface } from './surface.ts';
 
 interface Trip {
   person: number;
@@ -37,9 +37,8 @@ export class Crowd {
 
   constructor(size: number) {
     this.size = size;
-    const paint = () => new MeshLambertMaterial({ vertexColors: true });
-    this.people = new Instances(personShape(), paint(), CROWD.maxPeople);
-    this.cars = new Instances(carShape(), paint(), CROWD.maxCars);
+    this.people = new Instances(personShape(), surface(), CROWD.maxPeople);
+    this.cars = new Instances(carShape(), surface(), CROWD.maxCars);
     this.group.add(this.people.mesh, this.cars.mesh);
   }
 
@@ -138,25 +137,23 @@ function place(x: number, y: number, z: number, turn: number, length = 1): Matri
   return matrix.compose(position.set(x, y, z), rotation.setFromAxisAngle(UP, turn), scale.set(1, length > 1 ? 1.5 : 1, length));
 }
 
-/** Light parts take the instance color. Dark parts stay dark. */
-export function shade(geometry: BufferGeometry, hex: number): BufferGeometry {
-  const color = new Color(hex);
-  const count = geometry.getAttribute('position').count;
-  const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) color.toArray(colors, i * 3);
-  geometry.setAttribute('color', new BufferAttribute(colors, 3));
-  return geometry;
-}
-
+/** White parts take the color of the person or car. */
 export function personShape(): BufferGeometry {
-  const body = shade(new BoxGeometry(0.11, 0.17, 0.08).translate(0, 0.15, 0), 0xffffff);
-  const legs = shade(new BoxGeometry(0.09, 0.09, 0.06).translate(0, 0.045, 0), 0x7d8794);
-  const head = shade(new SphereGeometry(0.052, 6, 5).translate(0, 0.285, 0).toNonIndexed(), 0xe8c9a8);
-  return mergeGeometries([body.toNonIndexed(), legs.toNonIndexed(), head]);
+  return join([
+    paint(new BoxGeometry(0.11, 0.17, 0.08).translate(0, 0.15, 0), 0xffffff),
+    paint(new BoxGeometry(0.09, 0.09, 0.06).translate(0, 0.045, 0), 0x7d8794),
+    paint(new SphereGeometry(0.052, 6, 5).translate(0, 0.285, 0), 0xe8c9a8),
+  ]);
 }
 
 function carShape(): BufferGeometry {
-  const body = shade(new BoxGeometry(0.19, 0.09, 0.4).translate(0, 0.075, 0), 0xffffff);
-  const cabin = shade(new BoxGeometry(0.16, 0.08, 0.2).translate(0, 0.155, -0.02), 0xa9bac4);
-  return mergeGeometries([body, cabin]);
+  const light = (x: number) => paint(new BoxGeometry(0.045, 0.03, 0.012).translate(x, 0.085, 0.202), 0xfff4d0, LAMP);
+  return join([
+    paint(new BoxGeometry(0.19, 0.075, 0.4).translate(0, 0.08, 0), 0xffffff),
+    paint(new BoxGeometry(0.16, 0.08, 0.2).translate(0, 0.155, -0.02), 0xa9bac4),
+    paint(new BoxGeometry(0.2, 0.05, 0.07).translate(0, 0.035, 0.12), 0x30363a),
+    paint(new BoxGeometry(0.2, 0.05, 0.07).translate(0, 0.035, -0.12), 0x30363a),
+    light(-0.06),
+    light(0.06),
+  ]);
 }

@@ -10,13 +10,18 @@
   <body class="loading">
     <canvas id="map" aria-label="City map" tabindex="-1"></canvas>
 
-    <header class="card" id="status">
-      <h1 id="city-name"></h1>
-      <p id="money"></p>
-      <p id="population"></p>
-      <p id="feelings"></p>
-      <p id="autosave" role="status"></p>
-    </header>
+    <div id="left">
+      <header class="card" id="status">
+        <h1 id="city-name"></h1>
+        <p id="money"></p>
+        <p id="population"></p>
+        <p id="feelings"></p>
+        <p id="autosave" role="status"></p>
+      </header>
+      <p id="fps" class="card" hidden></p>
+      <section id="goal" class="card" aria-label="Your next goal" aria-live="polite" hidden></section>
+      <ul id="news" aria-label="News" aria-live="polite"></ul>
+    </div>
 
     <section id="clock" class="card" aria-label="Time">
       <p><span id="date"></span> <span id="time"></span></p>
@@ -38,9 +43,10 @@
       <button type="button" class="card" id="open-budget">Budget</button>
       <button type="button" class="card" id="open-cities">Cities</button>
       <button type="button" class="card" id="open-help">Help</button>
+      <button type="button" class="card" id="sound" aria-label="Sound" aria-pressed="false" title="Turn sound on">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7.5h3.5L10 3.500v13L5.500 12.5H2z" fill="currentColor"/><path class="waves" d="M12.500 7a4 4 0 010 6M14.800 4.700a7.300 7.300 0 010 10.600" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/><path class="muted" d="M13 7.500l5 5M18 7.500l-5 5" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>
+      </button>
     </nav>
-
-    <ul id="news" aria-label="News" aria-live="polite"></ul>
 
     <section id="legend" class="card" aria-label="Map view" hidden>
       <b id="legend-title"></b>
@@ -49,7 +55,6 @@
     </section>
 
     <div id="cost" class="card" hidden></div>
-    <p id="fps" class="card" hidden></p>
     <div id="notices" role="status" aria-live="polite"></div>
 
     <footer id="tools">
@@ -72,7 +77,7 @@
 
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
-      <p>You are the mayor of a small town. Grow it to 5,000 people without being voted out. Draw roads, then mark land beside them for homes, shops, and industry. People move in when there are jobs, homes, and a reason to be happy.</p>
+      <p>You are the mayor of a small town. Grow it to 5,000 people without being voted out. The goals on the left of the screen show you what to do, one small step at a time.</p>
       <dl>
         <dt>Build</dt><dd>Pick a tool, then drag on the map. Let go to build, or press <kbd>Esc</kbd> to cancel.</dd>
         <dt>Pick a tool</dt><dd><kbd>1</kbd> to <kbd>9</kbd>. Fire, police, clinics, and schools open at 250 people, and buses at 1,000.</dd>
@@ -81,14 +86,15 @@
         <dt>Meet people</dt><dd>With the Look tool, click a person, a car, or a building. Each person shows exactly why they feel the way they do.</dd>
         <dt>Elections</dt><dd>There is one every four years, which is 48 days. Open <b>Mood</b> to see what bothers people and how the vote looks.</dd>
         <dt>City Hall</dt><dd>Give speeches with a promise and a deadline. People remember if you keep it. Laws open at 1,000 people, and each one helps some people and hurts others.</dd>
-        <dt>Trouble</dt><dd>Fires, crime, protests, and scandals always have a cause, and you are warned first. Open <b>News</b> to see why something happened.</dd>
+        <dt>Trouble</dt><dd>Fires, crime, protests, and scandals always have a cause, and you are warned first. Open <b>News</b> to see why something happened, read the city newspaper, and look at charts.</dd>
+        <dt>Seasons</dt><dd>Nights, rain, and snow are only for looks. Dark streets are not: lights are part of the roads budget.</dd>
         <dt>Undo</dt><dd><kbd>⌘ Z</kbd> or <kbd>Ctrl Z</kbd></dd>
         <dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, the arrow keys, or hold <kbd>Space</kbd> and drag</dd>
         <dt>Turn and tilt</dt><dd><kbd>Q</kbd> <kbd>E</kbd> and <kbd>R</kbd> <kbd>F</kbd>, or drag with the right button</dd>
         <dt>Zoom</dt><dd>Scroll, pinch, or <kbd>+</kbd> <kbd>−</kbd></dd>
       </dl>
       <p>The game saves itself as you play.</p>
-      <form method="dialog"><button class="primary">Start building</button></form>
+      <form method="dialog"><button class="primary">Start building</button> <button type="button" id="show-goals">Show goals</button></form>
     </dialog>
 
     <dialog id="cities" aria-labelledby="cities-title">

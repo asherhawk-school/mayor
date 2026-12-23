@@ -21,6 +21,7 @@ import { Built, isService } from './tiles.ts';
 import { newState, type NewsItem, type Tone, type WorldState } from './state.ts';
 import { dilemmaDay } from './dilemmas.ts';
 import { placeName } from './describe.ts';
+import { paperDay, takeNotes } from './paper.ts';
 import { restoreProtests, troubleDay, troubleStep } from './trouble.ts';
 import type { TripLog } from './trips.ts';
 
@@ -117,6 +118,7 @@ export class World {
     troubleDay(this);
     dilemmaDay(this);
     politics(this);
+    paperDay(this);
   }
 
   /** Things a person does about their life once a day. */
@@ -158,6 +160,7 @@ export class World {
     this.totals = countUp(this);
     this.mood = cityMood(this);
     this.state.rival ??= newRival(this);
+    this.state.paperNotes ??= takeNotes(this);
     restoreProtests(this);
   }
 

@@ -3,6 +3,7 @@ import { COLORS } from '../config/view.ts';
 import type { City } from '../sim/city.ts';
 import { hash2 } from '../sim/rng.ts';
 import { Terrain } from '../sim/tiles.ts';
+import { surface } from './surface.ts';
 
 const WATER_LEVEL = -0.14;
 const LAKE_DEPTH = -0.6;
@@ -86,7 +87,8 @@ export function createGround(city: City): Group {
   geometry.computeVertexNormals();
 
   const group = new Group();
-  group.add(new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true })));
+  geometry.setAttribute('glow', new BufferAttribute(new Float32Array(triangles * 3), 1));
+  group.add(new Mesh(geometry, surface({ snow: 0.9 })));
 
   const water = new Mesh(
     new PlaneGeometry(size, size).rotateX(-Math.PI / 2),

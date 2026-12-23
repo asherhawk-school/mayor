@@ -41,10 +41,11 @@ export function incomeOf(w: World, r: number): number {
   return work === -1 ? economy.benefit : wageAt(w, r, work) * (1 - w.laws.taxRate(r));
 }
 
-/** Factory orders compared with normal. They rise and fall over a few years. */
+/** Factory orders compared with normal. They rise and fall over a few years. A village sells mostly to its neighbors, so it barely notices. */
 export function orders(w: World, day = w.day): number {
   const offset = (w.city.seed % 97) / 97;
-  return 1 + economy.orderSwing * Math.sin(2 * Math.PI * (day / economy.orderDays + offset));
+  const reach = clamp(w.people.count / economy.fullSwingAt, 0.2, 1);
+  return 1 + reach * economy.orderSwing * Math.sin(2 * Math.PI * (day / economy.orderDays + offset));
 }
 
 export interface Totals {

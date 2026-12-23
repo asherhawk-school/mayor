@@ -1,9 +1,10 @@
-import { BoxGeometry, Color, Group, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry } from 'three';
-import { COLORS } from '../config/view.ts';
+import { Color, Group, Matrix4, Quaternion, Vector3 } from 'three';
 import type { City } from '../sim/city.ts';
 import { hash2 } from '../sim/rng.ts';
-import { Built } from '../sim/tiles.ts';
+import { Built, isZone } from '../sim/tiles.ts';
 import { Instances } from './instances.ts';
+import { buildingShape } from './models.ts';
+import { surface } from './surface.ts';
 
 /** What the page knows about buildings. A copy of what the simulation has. */
 export interface PlaceView {
@@ -11,24 +12,8 @@ export interface PlaceView {
   level: Uint8Array;
 }
 
-/** Width, height, and color of the plain box for each kind of building, by level. */
-const BOXES: Record<number, { width: number[]; height: number[]; color: number }> = {
-  [Built.Homes]: { width: [0.56, 0.7, 0.62], height: [0.42, 1.1, 2.6], color: COLORS.homes },
-  [Built.Shops]: { width: [0.66, 0.74, 0.76], height: [0.36, 0.8, 1.7], color: COLORS.shops },
-  [Built.Industry]: { width: [0.74, 0.8, 0.84], height: [0.5, 0.85, 1.3], color: COLORS.industry },
-  [Built.Park]: { width: [0.9], height: [0.05], color: COLORS.park },
-  [Built.FireStation]: { width: [0.78], height: [0.6], color: 0xc8443a },
-  [Built.PoliceStation]: { width: [0.78], height: [0.6], color: 0x35578f },
-  [Built.Clinic]: { width: [0.78], height: [0.6], color: 0xf4f1ea },
-  [Built.School]: { width: [0.84], height: [0.5], color: 0xc77b43 },
-  [Built.BusStop]: { width: [0.3], height: [0.4], color: 0xe8b63a },
-};
-
-/** How tall a building is drawn. */
-export function heightOf(kind: number, level: number): number {
-  const box = BOXES[kind];
-  return box ? (box.height[level - 1] ?? box.height[0]) : 0;
-}
+/** Slight differences between neighbors, so a street does not look copied. */
+const TINTS = [0xffffff, 0xfff1df, 0xeaf3f7, 0xf6ebe4, 0xf1f4e6].map((hex) => new Color(hex));
 
 /** One instanced shape for each kind and size of building. */
 export class Buildings {
@@ -54,25 +39,17 @@ export class Buildings {
     if (this.shownAs[tile] !== -1 && this.shownAs[tile] !== shape) this.layers.get(this.shownAs[tile])!.delete(tile);
     this.shownAs[tile] = shape;
     if (shape === -1) return;
-    const box = BOXES[kind];
     let layer = this.layers.get(shape);
     if (!layer) {
-      layer = new Instances(this.shape(kind, level), new MeshLambertMaterial(), this.tiles);
+      layer = new Instances(buildingShape(kind, level), surface({ snow: 0.5 }), this.tiles);
       this.layers.set(shape, layer);
       this.group.add(layer.mesh);
     }
     const x = tile % city.size;
     const z = Math.floor(tile / city.size);
-    const height = 0.9 + hash2(city.seed, x, z) * 0.25;
+    const height = isZone(kind) ? 0.92 + hash2(city.seed, x, z) * 0.2 : 1;
     matrix.compose(position.set(x + 0.5, 0.02, z + 0.5), rotation.setFromAxisAngle(UP, facing(tile, city)), scale.set(1, height, 1));
-    layer.set(tile, matrix, color.setHex(box.color).multiplyScalar(0.9 + hash2(city.seed ^ 7, x, z) * 0.2));
-  }
-
-  private shape(kind: number, level: number): BufferGeometry {
-    const { width, height } = BOXES[kind];
-    const w = width[level - 1] ?? width[0];
-    const h = height[level - 1] ?? height[0];
-    return new BoxGeometry(w, h, w).translate(0, h / 2, 0);
+    layer.set(tile, matrix, color.copy(TINTS[Math.floor(hash2(city.seed ^ 7, x, z) * TINTS.length)]).multiplyScalar(0.94 + hash2(city.seed ^ 9, x, z) * 0.1));
   }
 }
 

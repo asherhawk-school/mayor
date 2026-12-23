@@ -1,5 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import type { OpenDilemma, Secret } from './dilemmas.ts';
+import type { Edition, PaperNotes } from './paper.ts';
 import type { Fire, Protest } from './trouble.ts';
 import type { LawInForce } from './laws.ts';
 import type { MayorPromise } from './promises.ts';
@@ -113,6 +114,12 @@ export interface WorldState {
   lastDilemma: number;
   secrets: Secret[];
   camerasUntil: number;
+  /** How far the player is through the tutorial goals, what they have opened, and whether goals are hidden. */
+  goal: number;
+  seen: string[];
+  goalsOff: boolean;
+  editions: Edition[];
+  paperNotes: PaperNotes | null;
 }
 
 export function newState(money: number): WorldState {
@@ -151,5 +158,10 @@ export function newState(money: number): WorldState {
     lastDilemma: 0,
     secrets: [],
     camerasUntil: -1,
+    goal: 0,
+    seen: [],
+    goalsOff: false,
+    editions: [],
+    paperNotes: null,
   };
 }

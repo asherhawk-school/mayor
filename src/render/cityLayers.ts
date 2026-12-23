@@ -1,8 +1,7 @@
 import {
-  Color, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3,
-  BufferAttribute, type BufferGeometry,
+  CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3,
+  type BufferGeometry,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS } from '../config/view.ts';
 import type { City } from '../sim/city.ts';
 import { hash2 } from '../sim/rng.ts';
@@ -11,6 +10,9 @@ import { Built, Terrain } from '../sim/tiles.ts';
 import { Buildings, type PlaceView } from './buildings.ts';
 import { createGround } from './ground.ts';
 import { Instances } from './instances.ts';
+import { lampShape } from './models.ts';
+import { lampLight } from './sky.ts';
+import { LEAF, join, paint, surface } from './surface.ts';
 
 const TREES_PER_TILE = 3;
 const UP = new Vector3(0, 1, 0);
@@ -24,6 +26,7 @@ const ZONE_COLORS: Record<number, Color> = {
 };
 const ROAD = new Color(COLORS.road);
 const ROAD_LINE = new Color(COLORS.roadLine);
+const PLAIN = new Color(0xffffff);
 
 /** Draws the land, trees, roads, and zones of one city, and redraws only the tiles that change. */
 export class CityLayers {
@@ -36,6 +39,8 @@ export class CityLayers {
   private readonly roadLines: Instances;
   private readonly zones: Instances;
   private readonly buildings: Buildings;
+  private readonly lamps: Instances;
+  private readonly lampLight: Instances;
 
   constructor(city: City, places: PlaceView) {
     this.city = city;
@@ -43,22 +48,30 @@ export class CityLayers {
     this.ground = createGround(city);
     const tiles = city.size * city.size;
     const flat = () => new MeshLambertMaterial();
-    this.trees = new Instances(treeShape(), new MeshLambertMaterial({ vertexColors: true, flatShading: true }), tiles * TREES_PER_TILE);
+    this.trees = new Instances(treeShape(), surface({ flatShading: true, snow: 0.45 }), tiles * TREES_PER_TILE);
     this.roads = new Instances(square(1, 1), flat(), tiles);
     this.roadLines = new Instances(square(0.07, 0.3), flat(), tiles * 4);
     this.zones = new Instances(square(0.92, 0.92), flat(), tiles);
     this.buildings = new Buildings(tiles);
-    this.group.add(this.ground, this.trees.mesh, this.roads.mesh, this.roadLines.mesh, this.zones.mesh, this.buildings.group);
+    this.lamps = new Instances(lampShape(), surface(), tiles);
+    this.lampLight = new Instances(new CircleGeometry(1, 14).rotateX(-Math.PI / 2), lampLight(), tiles);
+    this.group.add(this.lamps.mesh, this.lampLight.mesh, this.ground, this.trees.mesh, this.roads.mesh, this.roadLines.mesh, this.zones.mesh, this.buildings.group);
     this.drawAll();
   }
 
-  /** Switches to a different city of the same size. */
+  /** Light on the street is only drawn when it is dark. */
+  showLampLight(visible: boolean): void {
+    this.lampLight.mesh.visible = visible;
+  }
+
   flatten(flat: boolean): void {
+    this.lamps.mesh.visible = !flat;
     this.buildings.group.scale.y = flat ? 0.06 : 1;
     // Zone colors would be mistaken for the colors of the map view.
     this.zones.mesh.visible = !flat;
   }
 
+  /** Switches to a different city of the same size. */
   show(city: City, places: PlaceView): void {
     this.group.remove(this.ground);
     this.ground.traverse((part) => {
@@ -72,7 +85,7 @@ export class CityLayers {
     this.ground = createGround(city);
     this.group.add(this.ground);
     this.buildings.clear();
-    for (const layer of [this.trees, this.roads, this.roadLines, this.zones]) layer.clear();
+    for (const layer of [this.trees, this.roads, this.roadLines, this.zones, this.lamps, this.lampLight]) layer.clear();
     this.drawAll();
   }
 
@@ -126,6 +139,19 @@ export class CityLayers {
     }
     // Lines mark the middle of the road. Junctions are left clear, as on real streets.
     const plain = joined.filter(Boolean).length <= 2;
+    if (now === Built.Road && plain && (x + z * 2) % 4 === 0) {
+      // On the curb, reaching over the road.
+      const runsAlongX = joined[1] || joined[3];
+      const side = (x + z) % 8 < 4 ? 1 : -1;
+      const lampX = x + 0.5 + (runsAlongX ? 0 : side * 0.46);
+      const lampZ = z + 0.5 + (runsAlongX ? side * 0.46 : 0);
+      const turn = runsAlongX ? (side * Math.PI) / 2 : side === 1 ? Math.PI : 0;
+      this.lamps.set(tile, place(lampX, 0.02, lampZ, turn), PLAIN);
+      this.lampLight.set(tile, place(x + 0.5, 0.055, z + 0.5, 0, 1.25), PLAIN);
+    } else {
+      this.lamps.delete(tile);
+      this.lampLight.delete(tile);
+    }
     joined.forEach((isJoined, side) => {
       const key = tile * 4 + side;
       if (!isJoined || !plain) return this.roadLines.delete(key);
@@ -163,16 +189,8 @@ export function square(width: number, depth: number): PlaneGeometry {
 }
 
 function treeShape(): BufferGeometry {
-  const trunk = tint(new CylinderGeometry(0.05, 0.07, 0.3, 4, 1, true).translate(0, 0.15, 0), COLORS.trunk);
-  const leaves = tint(new ConeGeometry(0.26, 0.85, 6).translate(0, 0.68, 0), COLORS.tree);
-  return mergeGeometries([trunk, leaves]);
-}
-
-function tint(geometry: BufferGeometry, hex: number): BufferGeometry {
-  const color = new Color(hex);
-  const count = geometry.getAttribute('position').count;
-  const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) color.toArray(colors, i * 3);
-  geometry.setAttribute('color', new BufferAttribute(colors, 3));
-  return geometry;
+  const trunk = paint(new CylinderGeometry(0.05, 0.07, 0.3, 4, 1, true).translate(0, 0.15, 0), COLORS.trunk);
+  const low = paint(new ConeGeometry(0.28, 0.6, 6).translate(0, 0.52, 0), COLORS.tree, LEAF);
+  const high = paint(new ConeGeometry(0.2, 0.52, 6).translate(0, 0.88, 0), COLORS.tree, LEAF);
+  return join([trunk, low, high]);
 }

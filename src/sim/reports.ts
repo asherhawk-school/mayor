@@ -5,6 +5,7 @@ import { DEPARTMENTS, type Department, type Line, type Lines, type NewsItem } fr
 import { nextElection } from './calendar.ts';
 import { FACTORS, FACTOR_COUNT, NEEDS, NEED_NAMES, NEED_OF, NEED_WEIGHTS, type Need } from './factors.ts';
 import { personalityOf, type Poll } from './elections.ts';
+import type { Edition } from './paper.ts';
 import { Built } from './tiles.ts';
 import type { World } from './world.ts';
 
@@ -100,10 +101,17 @@ export function moodReport(w: World): MoodReport {
 export interface NewsReport {
   /** Newest first. */
   items: NewsItem[];
+  /** Newspapers, newest first. */
+  editions: Edition[];
+  history: { day: number; population: number; happiness: number; support: number; unemployment: number; rent: number; wage: number }[];
 }
 
 export function newsReport(w: World): NewsReport {
-  return { items: [...w.state.news].reverse() };
+  return {
+    items: [...w.state.news].reverse(),
+    editions: [...w.state.editions].reverse(),
+    history: thin(w.state.history).map(({ day, population, happiness, support, unemployment, rent, wage }) => ({ day, population, happiness, support, unemployment, rent, wage })),
+  };
 }
 
 export type OverlayKind = Need | 'support';

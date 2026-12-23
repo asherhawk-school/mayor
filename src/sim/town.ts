@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance.ts';
+import { FIRST_STEP } from './calendar.ts';
 import { createCity } from './city.ts';
 import { newRival } from './elections.ts';
 import { startFeeling } from './mood.ts';
@@ -27,6 +28,7 @@ export function foundTown(seed: number, name?: string): World {
   put(Built.Shops, 1, -1, 2, -1);
   put(Built.Shops, 1, 1);
   put(Built.Industry, 9, 1);
+  w.step = FIRST_STEP;
   openTown(w, 50, 1, false);
   return w;
 }
