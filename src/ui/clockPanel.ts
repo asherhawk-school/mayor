@@ -1,6 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import { clockText, dateText } from '../sim/calendar.ts';
-import { byId } from './page.ts';
+import { byId, setText } from './page.ts';
 
 const LABELS = ['Pause', '1x', '3x', '10x'];
 
@@ -43,7 +43,7 @@ export class ClockPanel {
 
   show(step: number): void {
     const day = Math.floor(step / 144);
-    byId('date').textContent = dateText(day);
-    byId('time').textContent = clockText(step);
+    setText('date', dateText(day));
+    setText('time', clockText(step));
   }
 }

@@ -19,7 +19,7 @@ import { ClockPanel } from './ui/clockPanel.ts';
 import { Controls } from './ui/controls.ts';
 import { CostLabel, describePlan } from './ui/costLabel.ts';
 import { Drawer } from './ui/drawer.ts';
-import { byId, count, dollars, showNotice } from './ui/page.ts';
+import { byId, count, dollars, setText, showNotice } from './ui/page.ts';
 import { personContent, placeContent, type PersonActions } from './ui/personPanel.ts';
 import { FpsMeter, describeStress } from './ui/speedTest.ts';
 import { Toolbar, type Hand } from './ui/toolbar.ts';
@@ -155,10 +155,11 @@ export class Game {
         }
         this.over = message.over;
         this.stage.showTroubles(message.fires, message.protests);
-        if (this.dilemma.update(message.over ? null : message.dilemma)) this.stopTime();
-        byId('feelings').textContent = `Happiness ${Math.round(message.happiness)}${message.poll === null ? '' : `, poll ${Math.round(message.poll * 100)}%`}`;
-        byId('money').textContent = dollars(message.money);
-        byId('population').textContent = count(message.population, 'person', 'people');
+        // A speed test never stops to ask questions.
+        if (!this.stress && this.dilemma.update(message.over ? null : message.dilemma)) this.stopTime();
+        setText('feelings', `Happiness ${Math.round(message.happiness)}${message.poll === null ? '' : `, poll ${Math.round(message.poll * 100)}%`}`);
+        setText('money', dollars(message.money));
+        setText('population', count(message.population, 'person', 'people'));
         return;
       case 'tiles': {
         const city = this.city!;
@@ -187,9 +188,11 @@ export class Game {
       case 'news':
         return this.news.add(message.items);
       case 'election':
+        if (this.stress) return;
         this.stopTime();
         return showElection(message.result, this.endingActions);
       case 'goal':
+        if (this.stress) return;
         this.stopTime();
         return showGoalReached(this.city!.name);
       case 'panel-gone':

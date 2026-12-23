@@ -86,9 +86,19 @@ Open http://localhost:5173/?stress for the speed test: every tile that can be bu
 |---|---|
 | Every event has a cause the player could have noticed and prevented | Pass. `tests/trouble.test.ts` checks that every event names its cause and came at least 2 days after a warning, and that a well-run town has no trouble for 30 days. |
 
+### Stage 7: Scale to 5,000
+- [x] Residents and buildings are stored in typed arrays, and routes are shared and only worked out again when roads change
+- [x] At most 300 people are drawn, near the middle of the view
+- [x] Page text is only touched when it changes (the profile showed this was the largest cost on the page)
+
+| Done when | Result |
+|---|---|
+| 50+ fps at 3x with 5,000 residents | Pass. 54 to 58 fps in Chrome on an M1 at 2880 x 1626 with 5,004 people, while the computer was busy with other work. Drawing uses about 6% of the available time. |
+| An average simulation step takes under 8 ms | Pass. 1.3 ms. The slowest step of the day, midnight, takes about 20 ms, and it runs apart from the drawing. |
+
 ## Next
 
-Stage 7: Scale to 5,000.
+Stage 8: Polish.
 
 ## Choices the plan left open
 

@@ -5,6 +5,12 @@ export function byId<T extends HTMLElement>(id: string): T {
   return element as T;
 }
 
+/** Changes text only when it is different, so the browser does not lay out the page again for nothing. */
+export function setText(id: string, text: string): void {
+  const element = byId(id);
+  if (element.textContent !== text) element.textContent = text;
+}
+
 type Props<T> = Partial<Omit<T, 'style' | 'dataset'>>;
 
 /** Makes an element and sets its properties. */
