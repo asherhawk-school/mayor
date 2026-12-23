@@ -6,6 +6,7 @@ import { planStroke } from '../src/sim/stroke.ts';
 import { Built, Terrain } from '../src/sim/tiles.ts';
 import { World } from '../src/sim/world.ts';
 import { describePlan } from '../src/ui/costLabel.ts';
+import { foundTown } from '../src/sim/town.ts';
 import { grassCity, sameCity, stroke } from './helpers.ts';
 
 const { road, bridge, removeRoad } = BALANCE.build;
@@ -71,4 +72,32 @@ describe('bridges', () => {
     const words = describePlan(city, 'road', planStroke(city, stroke('road', 9, 5, 13, 5))).map(({ text }) => text);
     expect(words).toContain('Includes $1,800 for 3 bridge tiles');
   });
+});
+
+it('lets a neighborhood grow across the water, with people driving over the bridge to work', () => {
+  const w = foundTown(5);
+  const { size, terrain, built } = w.city;
+  const middle = size / 2;
+  const roadEnd = Math.max(...[...built.keys()].filter((tile) => built[tile] === Built.Road && Math.floor(tile / size) === middle).map((tile) => tile % size));
+  const bank = roadEnd + 3;
+  for (let z = 0; z < size; z++) for (let x = bank; x < size; x++) terrain[z * size + x] = x < bank + 4 ? Terrain.Water : Terrain.Grass;
+  w.apply(stroke('road', roadEnd, middle, bank + 16, middle));
+  w.apply(stroke('homes', bank + 6, middle + 1, bank + 16, middle + 2));
+  w.apply(stroke('homes', bank + 6, middle - 2, bank + 16, middle - 1));
+  // Families only come when there is work.
+  w.apply(stroke('industry', middle + 3, middle + 1, middle + 8, middle + 1));
+  w.apply(stroke('shops', middle + 3, middle - 1, middle + 8, middle - 1));
+  expect(w.roads.bridges).toBe(4);
+
+  let crossed = 0;
+  const onBridge = middle * size + bank + 1;
+  for (let step = 0; step < 144 * 12; step++) {
+    w.advance();
+    crossed = Math.max(crossed, w.roads.flow[onBridge]);
+  }
+  const { people, households } = w;
+  const across = (tile: number) => tile !== -1 && tile % size > bank;
+  const commuters = [...people.alive.keys()].filter((r) => people.alive[r] && across(households.home[people.household[r]]) && people.work[r] !== -1 && !across(people.work[r]));
+  expect(commuters.length).toBeGreaterThan(10);
+  expect(crossed).toBeGreaterThan(1);
 });

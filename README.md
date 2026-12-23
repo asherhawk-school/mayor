@@ -8,7 +8,7 @@ Every person in your city has a home, a job, friends, a daily routine, and an op
 
 ## How to play
 
-The goals on the left of the screen teach the game one small step at a time. In short:
+The goals near the top of the screen teach the game one small step at a time. In short:
 
 1. Draw roads, then mark land beside them for homes, shops, and industry.
 2. Start the clock. Builders, companies, and families come when there is a reason to.
@@ -19,7 +19,7 @@ Bigger cities bring new tools and new trouble. Fire, police, clinics, and school
 
 ## Controls
 
-The game is made for a mouse or trackpad and a keyboard.
+It plays with a mouse or trackpad and a keyboard, or by touch.
 
 | Action | Control |
 |---|---|
@@ -32,7 +32,19 @@ The game is made for a mouse or trackpad and a keyboard.
 | Turn and tilt | `Q` `E` and `R` `F`, or right-drag |
 | Zoom | Scroll, pinch, or `+` `-` |
 
-Your city saves in your browser as you play. The same map seed always makes the same map, so you can share a seed with a friend. Sound is off until you turn it on with the button in the top right corner.
+On a phone or tablet:
+
+| Action | Touch |
+|---|---|
+| Build | Pick a tool, drag with one finger, and let go. A second finger cancels |
+| Look closer | With the Look tool, tap a person, a car, or a building |
+| Move, zoom, and turn | Drag, pinch, and twist with two fingers. With Look, one finger moves the map |
+| Tilt | The **Tilt** button |
+| Undo | The **Undo** button |
+
+Roads can cross water on a bridge. It costs more to build and to look after, so a road takes the dry way around if there is one.
+
+Your city saves in your browser as you play, and undo still works after you reload the page. If a city is already open in another tab, the second tab gets its own copy. The same map seed always makes the same map, so you can share a seed with a friend. Sound is off until you turn it on with the speaker button.
 
 ## Run it yourself
 

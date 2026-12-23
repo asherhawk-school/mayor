@@ -108,6 +108,16 @@ Open http://localhost:5173/?stress for a speed test with 5,000 people, or http:/
 |---|---|
 | A new player reaches 250 people without outside help | Pass by stand-in, not yet tried with a real new player. `tests/newPlayer.test.ts` plays 12 maps doing only what the goal card says, and only every other day. Every town passes 250 people before the first election. |
 
+### After the plan
+- [x] Bridges, for a higher price and daily cost
+- [x] Touch controls, a layout for phones and tablets, and help that matches
+- [x] Shadows from the sun and moon
+- [x] Lane lines on roads drawn side by side
+- [x] Undo that survives a reload
+- [x] Two tabs that cannot save over each other
+
+@@RESULTS@@
+
 ### Balance bots
 
 The final run, 100 cities for each bot:

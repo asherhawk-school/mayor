@@ -1266,7 +1266,7 @@ dialog h2:focus-visible {
  * Small screens, sideways phones included. The city's numbers and the clock share the top,
  * and the menu becomes a row above the tools, where thumbs reach.
  */
-@media (max-width: 1060px), (max-height: 560px) {
+@media (max-width: 1000px), (max-height: 560px), (pointer: coarse) and (max-width: 1060px) {
   :root {
     --gap: 8px;
     --tools: 62px;
@@ -1365,13 +1365,13 @@ dialog h2:focus-visible {
     font-size: 13px;
   }
 
-  #toolbar button:disabled small {
+  #toolbar button:disabled:not(.undo) small {
     display: block;
     font-size: 11px;
     line-height: 1;
   }
 
-  #toolbar button:disabled svg {
+  #toolbar button:disabled:not(.undo) svg {
     display: none;
   }
 
@@ -1456,7 +1456,7 @@ dialog h2:focus-visible {
 }
 
 /* Phones held upright. Panels slide up from the bottom and leave the map in view. */
-@media (max-width: 640px) {
+@media (max-width: 640px) and (orientation: portrait) {
   #left {
     right: var(--gap);
     width: auto;
@@ -1506,5 +1506,27 @@ dialog h2:focus-visible {
 
   .results th {
     white-space: normal;
+  }
+}
+
+/* The smallest phones, upright and sideways. */
+@media (max-width: 350px) {
+  #speeds button {
+    padding-inline: 7px;
+  }
+
+  #status {
+    max-width: calc(100vw - 204px);
+    padding-inline: 9px;
+  }
+
+  #money {
+    font-size: 18px;
+  }
+}
+
+@media (max-height: 350px) {
+  #hint {
+    display: none;
   }
 }
