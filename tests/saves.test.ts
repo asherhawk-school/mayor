@@ -330,6 +330,17 @@ describe('two tabs', () => {
     expect(one.last('saves')?.saves).toHaveLength(1);
   });
 
+  it('never tidy away a city that is open in another tab', async () => {
+    const one = await openPage(12);
+    const two = await openPage(777, false);
+    for (let i = 0; i < SAVES.maxAutosaves + 2; i++) await two.send({ type: 'new-city', seed: 100 + i, name: `City ${i}` });
+    await two.send({ type: 'list-saves' });
+    const names = two.last('saves')!.saves.map((save) => save.name);
+    expect(names).toContain(one.page.city.name);
+    // The ones nobody has open are still tidied.
+    expect(names).not.toContain('City 0');
+  });
+
   it('let a city go when a different one is opened', async () => {
     const one = await openPage(12);
     const name = one.page.city.name;

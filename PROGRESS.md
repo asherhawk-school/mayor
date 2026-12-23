@@ -116,7 +116,14 @@ Open http://localhost:5173/?stress for a speed test with 5,000 people, or http:/
 - [x] Undo that survives a reload
 - [x] Two tabs that cannot save over each other
 
-@@RESULTS@@
+| Check | Result |
+|---|---|
+| A town grows across a bridge | Pass. In a test town with new jobs on the near side, 110 people lived across the water after 24 days, and 66 of them drove over the bridge to work. A shorter version is in `tests/bridges.test.ts`. |
+| Speed with shadows, 5,000 people at 3x | Pass. 60 fps at 2880 x 1626 in Chrome on an M1. Shadows add 2 to 4 ms to a frame. |
+| Touch | Pass in Chrome acting as a phone and a tablet: build, cancel, move, tilt, and open a house. Not tried on a real phone. |
+| Nothing overlaps | Pass at 19 window, phone, and tablet sizes, from 320 x 568 to 1920 x 1080. |
+| Undo after a reload | Pass, in the tests and by hand. |
+| Two tabs | Pass, in the tests and with two real Chrome tabs. |
 
 ### Balance bots
 
@@ -139,10 +146,11 @@ Run them again with `npm run bots`.
 
 ## Next
 
-Every stage in the plan is built. Two checks still need real people:
+Every stage in the plan is built, and so is everything on the list after it. Three checks still need a person:
 
 - Stage 4: ask a friend who loses an election to explain why they lost.
 - Stage 8: watch someone who has never played reach 250 people.
+- Touch: play on a real phone or tablet, best of all an iPhone, since Safari has not been tried.
 
 ## Choices the plan left open
 
@@ -156,13 +164,13 @@ All prices are in `src/config/balance.ts`.
 - Parks and stations have to be removed before anything else can go in their place.
 - Undo gives back the full cost and brings back cleared trees. It goes back 200 edits within one game day, and still works after a reload.
 - A city open in two tabs would be saved over by whichever tab saved last. So the second tab gets its own copy, which is only saved once it is changed.
-- Each city has its own autosave, written after every change. The 10 newest are kept. Named copies are never deleted automatically.
+- Each city has its own autosave, written after every change. The 10 newest are kept, along with any that are open in another tab. Named copies are never deleted automatically.
 - Saves hold the land itself, not just the seed, so changing the map generator later will not change old cities.
 
 ## Known bugs and limits
 
 - Touch controls were tested with real multi-finger touches in Chrome pretending to be a phone and a tablet, not on a real one.
-- Shadows cost about 2 ms a frame. On a device that runs below 45 fps, the game tries turning them off and keeps them off if that helps. People and cars cast none.
+- Shadows add about 2 ms to a frame, and about 4 when they have to be redrawn. On a device that runs below 45 fps, the game tries turning them off and keeps them off if that helps. People and cars cast none.
 - Weather is only for looks. Street lights are not: cutting the roads budget darkens some, and crime rises.
 - The browser pane inside the Claude app ran at about 33 fps on a busy Mac in Low Power Mode, and did the same with an empty scene. Chrome on the same Mac ran at 60, so judge speed in a normal browser.
 

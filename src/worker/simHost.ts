@@ -398,7 +398,13 @@ export class SimHost {
 
   private async deleteOldAutosaves(store: SaveStore): Promise<void> {
     const others = (await store.list()).filter((save) => save.kind === 'auto' && save.id !== this.autosaveId);
-    for (const old of others.slice(SAVES.maxAutosaves - 1)) await store.delete(old.id);
+    for (const old of others.slice(SAVES.maxAutosaves - 1)) {
+      // A city that is open in another tab is kept, however old its last save is.
+      const release = await this.claim(old.id, 100);
+      if (!release) continue;
+      await store.delete(old.id);
+      release();
+    }
   }
 
   private async finishAutosave(): Promise<void> {
