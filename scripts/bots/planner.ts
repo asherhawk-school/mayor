@@ -55,7 +55,10 @@ export class Planner {
     const { places, city, roads } = w;
     const kind = { park: Built.Park, fire: Built.FireStation, police: Built.PoliceStation, clinic: Built.Clinic, school: Built.School, bus: Built.BusStop }[tool];
     const others = places.of(kind);
-    const homes = places.of(Built.Homes).filter((home) => places.homesUsed[home] > 0 && others.every((other) => w.distance(home, other) > reach));
+    const inUse = places.of(Built.Homes).filter((home) => places.homesUsed[home] > 0);
+    // A bus only helps when it also stops near the jobs.
+    if (tool === 'bus') inUse.push(...places.of(Built.Industry), ...places.of(Built.Shops));
+    const homes = inUse.filter((home) => others.every((other) => w.distance(home, other) > reach));
     if (homes.length === 0) return false;
     let best = -1;
     let bestScore = -Infinity;

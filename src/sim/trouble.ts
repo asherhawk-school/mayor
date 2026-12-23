@@ -28,6 +28,8 @@ export interface Protest {
   tiles: number[];
   /** Step when everyone goes home. */
   until: number;
+  /** What they are angry about. Older saves do not have it. */
+  about?: number;
 }
 
 type Risk = 'fire' | 'crime' | 'protest';
@@ -320,23 +322,23 @@ function protestsToday(w: World): void {
     const { complaint } = FACTORS[worst];
     warn(w, 'protest', area, `People in ${name} are angry about ${complaint}. If nothing changes, they will block a road.`, w.maps.homesByArea().get(area)?.[0] ?? 0);
     const warned = warnedOn(w, 'protest', area);
-    if (days > rules.angryDays && warned !== null) startProtest(w, area, [`The average person in ${name} gives you ${Math.round(support)} out of 100`, `Their biggest complaint is ${complaint}`], warned);
+    if (days > rules.angryDays && warned !== null) startProtest(w, area, [`The average person in ${name} gives you ${Math.round(support)} out of 100`, `Their biggest complaint is ${complaint}`], warned, worst);
   }
 }
 
-function startProtest(w: World, area: number, why: string[], warned: number): void {
+function startProtest(w: World, area: number, why: string[], warned: number, about: number): void {
   const { state, roads, maps } = w;
   // They pick the busiest road in the neighborhood.
   const streets = roads.tiles.filter((tile) => maps.areaOf(tile) === area);
   if (streets.length === 0) return;
   const middle = streets.reduce((best, tile) => (roads.busy[tile] > roads.busy[best] ? tile : best));
   const tiles = [middle, ...around(w, middle).filter((tile) => w.city.built[tile] === Built.Road && w.distance(tile, middle) === 1)].slice(0, 3);
-  const protest: Protest = { area, tiles, until: w.step + rules.protestSteps };
+  const protest: Protest = { area, tiles, until: w.step + rules.protestSteps, about };
   state.protests.push(protest);
   for (const tile of tiles) roads.delay[tile] = rules.protestMinutes;
   // Tempers cool for a while afterward.
   state.angryDays[area] = -rules.protestRest;
-  w.report('protest', `People in ${areaName(w.city.seed, area)} are blocking a road.`, middle, why, warned);
+  w.report('protest', `People in ${areaName(w.city.seed, area)} are blocking a road over ${FACTORS[about].complaint}.`, middle, why, warned);
   raiseDilemma(w, 'protest', area);
 }
 

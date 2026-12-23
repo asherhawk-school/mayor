@@ -1,6 +1,7 @@
 import { perform } from '../../src/sim/actions.ts';
 import { bills, borrowLimit } from '../../src/sim/economy.ts';
 import { FACTORS, FACTOR_COUNT, type FactorId } from '../../src/sim/factors.ts';
+import type { LawId } from '../../src/config/laws.ts';
 import { Built } from '../../src/sim/tiles.ts';
 import type { World } from '../../src/sim/world.ts';
 import { Planner, zoneAsNeeded } from './planner.ts';
@@ -87,12 +88,13 @@ export function complaints(w: World): FactorId[] {
 function fix(w: World, planner: Planner, id: FactorId, income: number): boolean {
   const { money } = w.city;
   const canAfford = (cost: number, daily: number) => money > cost + 5_000 && income - daily > -150;
+  const pass = (law: LawId) => !w.state.laws.some(({ id }) => id === law) && perform(w, { do: 'law', id: law, on: true, areas: null }) === null;
   switch (id) {
     case 'noJob':
       return planner.emptyLots(Built.Industry) < 4 && planner.expand('industry', 3_000);
     case 'rent':
     case 'noHome':
-      return planner.emptyLots(Built.Homes) < 14 && planner.expand('homes', 5_000);
+      return (planner.emptyLots(Built.Homes) < 14 && planner.expand('homes', 5_000)) || pass('fastPermits');
     case 'shops':
       return planner.emptyLots(Built.Shops) < 6 && planner.expand('shops', 3_000);
     case 'parks':
@@ -106,6 +108,14 @@ function fix(w: World, planner: Planner, id: FactorId, income: number): boolean 
       return canAfford(6_000, 120) && planner.place('clinic', 12);
     case 'noSchool':
       return canAfford(8_000, 150) && planner.place('school', 14);
+    case 'distance':
+      return canAfford(1_500, 40) && planner.place('bus', 5);
+    case 'jams':
+      return (canAfford(1_500, 40) && planner.place('bus', 5)) || pass('parkingFees');
+    case 'fumes':
+      return pass('truckBan');
+    case 'smoke':
+      return pass('cleanFactories');
     case 'taxes':
     case 'broke':
       return income > 600 && money > 30_000 && perform(w, { do: 'tax', which: 'incomeTax', rate: w.state.money.incomeTax - 0.01 }) === null;

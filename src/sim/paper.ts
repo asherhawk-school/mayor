@@ -122,7 +122,12 @@ function write(w: World, before: PaperNotes): Edition {
   if (fires > 0) add(lost > 0 ? 76 : 44, lost > 1 ? `Fires destroy ${number(lost)} buildings` : lost === 1 ? 'Fire destroys a building' : 'Crews stop a fire', `${capital(several(fires, 'fire'))} broke out. ${lost === 0 ? 'Every building was saved.' : `${capital(several(lost, 'building'))} burned down.`}`);
   const robberies = news(w, before, 'robbed').length;
   if (robberies > 0) add(40 + robberies * 4, robberies > 2 ? 'Robberies worry the city' : 'Thieves strike', `Police counted ${several(robberies, 'robbery', 'robberies')}.`);
-  if (news(w, before, 'blocking a road').length > 0) add(80, 'Protesters block a road', `Angry neighbors took to the street over ${FACTORS[w.mood.worst].complaint}.`);
+  const protest = news(w, before, 'blocking a road')[0];
+  if (protest) add(80, 'Protesters block a road', protest.text);
+  if (state.problem.complained > before.day) {
+    const { complaint } = FACTORS[state.problem.factor];
+    add(58, `City Hall silent on ${complaint}`, `People say the mayor has done nothing about ${complaint}. The average person gives the mayor ${number(w.mood.support)} out of 100.`);
+  }
   const scandal = news(w, before, 'Scandal: ')[0];
   if (scandal) add(100, 'Scandal at City Hall', scandal.text.replace('Scandal: the', 'The'));
   const admitted = news(w, before, 'You admitted that you ')[0];

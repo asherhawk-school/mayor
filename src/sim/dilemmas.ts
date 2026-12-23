@@ -1,5 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import { DILEMMAS, type Choice, type Dilemma } from '../config/dilemmas.ts';
+import { FACTORS } from './factors.ts';
 import { remember, rememberAll } from './memories.ts';
 import { areaName } from './names.ts';
 import { Built } from './tiles.ts';
@@ -129,10 +130,11 @@ export function dilemmaView(w: World): DilemmaView | null {
   const card = cardOf(open.id);
   const dollars = (amount: number) => `$${Math.abs(amount).toLocaleString('en-US')}`;
   const priced = card.choices.find(({ money }) => money);
+  const about = w.state.protests.find(({ area }) => area === open.area)?.about ?? w.mood.worst;
   return {
     id: `${open.id}-${open.day}`,
     title: card.title,
-    text: card.text.replace('{area}', areaName(w.city.seed, open.area)).replace('{money}', priced ? dollars(moneyOf(w, priced)) : ''),
+    text: card.text.replace('{area}', areaName(w.city.seed, open.area)).replace('{problem}', FACTORS[about].complaint).replace('{money}', priced ? dollars(moneyOf(w, priced)) : ''),
     choices: card.choices.map((choice) => {
       const money = moneyOf(w, choice);
       return { label: choice.label, hint: `${money === 0 ? '' : money > 0 ? `The city gets ${dollars(money)}. ` : `Costs ${dollars(money)}. `}${choice.hint}` };

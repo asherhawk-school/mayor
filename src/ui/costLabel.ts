@@ -1,7 +1,7 @@
 import { BALANCE } from '../config/balance.ts';
 import type { CityMap } from '../sim/city.ts';
 import type { StrokePlan, Tool } from '../sim/stroke.ts';
-import { Terrain } from '../sim/tiles.ts';
+import { Built, Terrain } from '../sim/tiles.ts';
 import { byId, count, dollars } from './page.ts';
 
 interface Line {
@@ -10,9 +10,13 @@ interface Line {
 }
 
 /** The words shown next to the pointer. The first line is the headline. */
-export function describePlan(city: CityMap, tool: Tool, plan: StrokePlan): Line[] {
+/** `draggedOver` is the tile under the pointer during a drag. */
+export function describePlan(city: CityMap, tool: Tool, plan: StrokePlan, draggedOver?: number): Line[] {
   const { tiles, blocked, cost, treesCleared, shortBy } = plan;
-  if (tiles.length === 0 && blocked.length === 0) return [];
+  if (tiles.length === 0 && blocked.length === 0) {
+    const onRoad = tool !== 'road' && draggedOver !== undefined && city.built[draggedOver] === Built.Road;
+    return onRoad ? [{ text: 'Drag beside the road, not on it', bad: true }] : [];
+  }
   if (tiles.length === 0) {
     const onlyWater = blocked.every((tile) => city.terrain[tile] === Terrain.Water);
     return [{ text: onlyWater ? "Can't build on water" : "Can't build here", bad: true }];

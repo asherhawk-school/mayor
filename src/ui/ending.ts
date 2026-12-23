@@ -15,6 +15,11 @@ function open(title: string, body: Node[], buttons: HTMLButtonElement[]): void {
   byId('ending-actions').replaceChildren(...buttons);
   if (dialog.open) dialog.close();
   dialog.showModal();
+  // The first button is at the bottom, and opening the window scrolls down to it. Start at the news instead.
+  const heading = byId('ending-title');
+  heading.tabIndex = -1;
+  heading.focus();
+  dialog.scrollTop = 0;
 }
 
 function newCityButton(actions: EndingActions): HTMLButtonElement {

@@ -6,7 +6,7 @@
  *   npm run bots -- 20 fixer       only one bot
  *   npm run bots -- 1 fixer watch  one city, printed as it grows
  *
- * Cities are shared between a few processes, so 100 each takes about a minute.
+ * Cities are shared between a few processes, so 100 each takes a few minutes.
  */
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';

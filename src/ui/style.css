@@ -57,7 +57,7 @@ button {
   cursor: pointer;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled):where(:not([aria-pressed='true'])) {
   background: var(--paper-dim);
 }
 
@@ -333,7 +333,7 @@ button.link:hover:not(:disabled) {
   font-size: 14px;
 }
 
-#toolbar button:hover:not(:disabled) {
+#toolbar button:hover:not(:disabled):where(:not([aria-pressed='true'])) {
   background: var(--paper-dim);
 }
 
@@ -1216,4 +1216,9 @@ kbd {
   #menu {
     flex-direction: column;
   }
+}
+
+/* Focused only so that reading starts there. It is not something to press. */
+#ending-title:focus-visible {
+  outline: none;
 }

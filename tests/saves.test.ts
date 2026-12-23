@@ -71,6 +71,22 @@ describe('autosave', () => {
     expect(sameCity((await openPage()).page.city, foundTown(5).city)).toBe(true);
   });
 
+  it('saves a lost election at once, so a reload cannot undo it', async () => {
+    const game = await openPage(5);
+    await game.send({ type: 'speed', speed: 10 });
+    // Four steps at a time. Nobody builds anything, so the first election is lost.
+    for (let i = 0; i < 2_000 && !game.last('election'); i++) {
+      game.host.elapse(0.2);
+      // Lets earlier saves finish, or the last of them would catch the result by luck.
+      if (!game.last('election')) await game.host.settled();
+    }
+    expect(game.last('election')?.result.won).toBe(false);
+    await game.host.settled();
+    const again = await openPage();
+    expect(again.last('tick')?.over).toBe('voted out');
+    expect(again.last('election')?.result.won).toBe(false);
+  });
+
   it('keeps the old city when a new one is started', async () => {
     const game = await openPage(5);
     await game.send({ type: 'stroke', cityKey: 1, stroke: stroke('road', 60, 74, 68, 74) });

@@ -21,6 +21,8 @@ function playByTheCard(seed: number, days: number): World {
       else if (title === 'Look at the money') w.state.seen.push('budget');
       else if (goal.how.includes('take a loan')) perform(w, { do: 'borrow', amount: 10_000 });
       else if (goal.how.includes('raise taxes')) perform(w, { do: 'tax', which: 'incomeTax', rate: w.state.money.incomeTax + 0.01 });
+      // The road the card asks for comes with the block of homes.
+      else if (tool === 'road') planner.expand('homes');
       else if (tool === 'homes' || tool === 'shops' || tool === 'industry') planner.expand(tool);
       else if (tool === 'park') planner.place('park', 6);
     }
@@ -74,5 +76,11 @@ describe('the newspaper', () => {
     expect(first.lead).toBe('Income tax went from 9% to 12%.');
     expect(first.stories.join(' ')).toContain('The mayor opened a park.');
     expect(first.quote!.text.length).toBeGreaterThan(10);
+  });
+
+  it('says so when the mayor ignores the biggest problem', () => {
+    const w = foundTown(21);
+    for (let i = 0; i < 144 * 24; i++) w.advance();
+    expect(w.state.editions.some(({ headline }) => headline.startsWith('City Hall silent on '))).toBe(true);
   });
 });

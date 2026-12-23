@@ -250,6 +250,8 @@ export const BALANCE = {
   /** What people think of the mayor, 0 to 100. */
   opinion: {
     start: 50,
+    /** How far newcomers already lean toward what the locals think of the mayor, 0 to 1. */
+    hearsay: 0.6,
     /** Share of the gap to their happiness closed each day. */
     drift: 0.08,
     friendPull: 0.04,
@@ -288,6 +290,8 @@ export const BALANCE = {
   goals: {
     jobLots: 4,
     homeLots: 12,
+    /** The first village has 32 tiles of road. Above this, the player has drawn some. */
+    firstRoads: 37,
     sizes: [100, 175, 250],
   },
 
@@ -348,7 +352,7 @@ export const BALANCE = {
 
   elections: {
     /** The opinion a mayor needs for an even chance at someone's vote. */
-    rivalAppeal: 64,
+    rivalAppeal: 66,
     /** Some rivals are up to this much better or worse than that. */
     rivalSpread: 7,
     /** Extra pull of a rival who talks about what is bothering you, per point lost. */

@@ -100,7 +100,13 @@ export class Game {
     this.worker.onerror = () => showNotice('The simulation stopped. Reload the page to go back to your last autosave.', 'bad');
 
     this.toolbar = new Toolbar((hand) => this.pick(hand), () => this.undo());
-    this.clock = new ClockPanel((speed) => this.send({ type: 'speed', speed }));
+    this.clock = new ClockPanel((speed) => {
+      if (speed > 0 && this.over) {
+        showNotice('This game is over. Open Cities to start a new one.', 'bad');
+        return this.stopTime();
+      }
+      this.send({ type: 'speed', speed });
+    });
     this.cities = new CitiesDialog((message) => this.send(message));
     this.controls = new Controls(canvas, this.stage.rig, {
       pick: (hand) => this.pick(hand),
@@ -171,7 +177,7 @@ export class Game {
         this.stage.showTroubles(message.fires, message.protests);
         // A speed test never stops to ask questions.
         this.stage.setLamps(message.lamps);
-        if (!this.stress) this.showGoal(message.goal);
+        if (!this.stress) this.showGoal(message.over ? null : message.goal);
         this.markPaper(message.paper);
         if (!this.stress && this.dilemma.update(message.over ? null : message.dilemma)) this.stopTime();
         setText('feelings', `Happiness ${Math.round(message.happiness)}${message.poll === null ? '' : `, poll ${Math.round(message.poll * 100)}%`}`);
@@ -502,7 +508,7 @@ export class Game {
       this.previewKey = key;
       const plan = planStroke(city, stroke);
       this.stage.showPreview(hand, plan);
-      if (pointer) this.cost.show(describePlan(city, hand, plan), pointer.x, pointer.y);
+      if (pointer) this.cost.show(describePlan(city, hand, plan, this.stroke ? to.z * city.size + to.x : undefined), pointer.x, pointer.y);
     } else if (pointer) {
       this.cost.move(pointer.x, pointer.y);
     }

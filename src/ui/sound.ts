@@ -75,12 +75,12 @@ export class Ambience {
     const set = (layer: Layer, level: number) => layer.gain.gain.setTargetAtTime(level, now, 0.6);
     // People and machines stop when the clock does.
     const busy = running ? 1 - night * 0.65 : 0.15;
-    set(this.layers.traffic, mix.traffic * 0.3 * busy);
-    set(this.layers.town, mix.town * 0.1 * busy);
-    set(this.layers.industry, mix.industry * 0.11 * (running ? 1 : 0.3));
+    set(this.layers.traffic, mix.traffic * 0.42 * busy);
+    set(this.layers.town, mix.town * 0.15 * busy);
+    set(this.layers.industry, mix.industry * 0.24 * (running ? 1 : 0.3));
     set(this.layers.water, mix.water * 0.1);
     set(this.layers.nature, 0.03 + mix.nature * 0.035);
-    set(this.layers.rain, rain * 0.22);
+    set(this.layers.rain, rain * 0.14);
     if (now > this.nextBird) {
       this.nextBird = now + 0.7 + Math.random() * 3.5;
       if (night < 0.4 && rain < 0.3 && Math.random() < mix.nature) this.chirp(now, mix.nature);

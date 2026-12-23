@@ -43,6 +43,7 @@ export class SimHost {
   private newsShown = 0;
   private previews!: LawPreviews;
   private sinceSave = 0;
+  private turningPointsSaved = 0;
 
   /** Where the open city autosaves. */
   private autosaveId = '';
@@ -201,11 +202,14 @@ export class SimHost {
     this.electionsShown = world.state.elections.length;
     this.goalShown = world.state.reachedGoal;
     this.newsShown = world.state.newsCount;
+    this.turningPointsSaved = this.turningPoints();
     this.previews = new LawPreviews(world);
     world.changedPlaces.clear();
     const all = [...world.places.level.keys()].filter((tile) => world.places.level[tile] > 0);
     this.post({ type: 'city', cityKey: this.cityKey, city: copyCity(world.city), places: this.placeChanges(all), step: world.step, isNew });
     this.tick();
+    // A city that was lost shows its results again. Bankruptcy is told by the tick.
+    if (world.state.over === 'voted out') this.post({ type: 'election', result: world.state.elections.at(-1)! });
     this.autosave();
   }
 
@@ -254,6 +258,15 @@ export class SimHost {
     while (this.electionsShown < elections.length) this.post({ type: 'election', result: elections[this.electionsShown++] });
     if (reachedGoal && !this.goalShown) this.post({ type: 'goal' });
     this.goalShown = reachedGoal;
+    // Saved at once, so that reloading the page cannot undo a lost election.
+    if (this.turningPoints() !== this.turningPointsSaved) this.autosave();
+    this.turningPointsSaved = this.turningPoints();
+  }
+
+  /** Counts the moments that change everything: elections, reaching the goal, and the end of the game. */
+  private turningPoints(): number {
+    const { elections, reachedGoal, over } = this.world.state;
+    return elections.length + Number(reachedGoal) + Number(over !== null);
   }
 
   /** Some tutorial goals are about finding the right screen. */

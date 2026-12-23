@@ -135,9 +135,10 @@ export function judge(w: World, r: number): void {
   people.support[r] = clamp(people.opinion[r] + fadeMemories(w, r), 0, 100);
 }
 
-/** Someone new starts out neither for nor against the mayor. */
+/** The first families are neither for nor against the mayor. Later ones have heard what the locals think. */
 export function startFeeling(w: World, r: number): void {
-  w.people.opinion[r] = w.people.support[r] = opinion.start;
+  const locals = w.day > 0 ? w.mood.support : opinion.start;
+  w.people.opinion[r] = w.people.support[r] = opinion.start + (locals - opinion.start) * opinion.hearsay;
   feel(w, r, 1);
 }
 

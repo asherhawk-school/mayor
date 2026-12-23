@@ -86,7 +86,7 @@ export const DILEMMAS: readonly Dilemma[] = [
   {
     id: 'protest',
     title: 'Protesters block a road',
-    text: 'People in {area} are blocking a road. They want you to do something. Fixing the worst of it right now would cost {money}.',
+    text: 'People in {area} are blocking a road. They want you to do something about {problem}. Meeting them and fixing the worst of it would cost {money}.',
     minPeople: 0,
     choices: [
       { label: 'Meet them and pay', hint: 'The road opens, and people there feel heard.', money: -3_000, support: 6, effect: 'endProtest' },

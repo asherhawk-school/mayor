@@ -38,6 +38,7 @@ export class CityLayers {
   private readonly roads: Instances;
   private readonly roadLines: Instances;
   private readonly zones: Instances;
+  private isFlat = false;
   private readonly buildings: Buildings;
   private readonly lamps: Instances;
   private readonly lampLight: Instances;
@@ -67,8 +68,14 @@ export class CityLayers {
   flatten(flat: boolean): void {
     this.lamps.mesh.visible = !flat;
     this.buildings.group.scale.y = flat ? 0.06 : 1;
-    // Zone colors would be mistaken for the colors of the map view.
-    this.zones.mesh.visible = !flat;
+    if (flat === this.isFlat) return;
+    this.isFlat = flat;
+    const { size, built } = this.city;
+    for (let tile = 0; tile < built.length; tile++) {
+      if (built[tile] === Built.None || built[tile] === Built.Road) continue;
+      const x = tile % size;
+      this.zones.set(tile, place(x + 0.5, 0.025, (tile - x) / size + 0.5), this.lotColor(tile));
+    }
   }
 
   /** Switches to a different city of the same size. */
@@ -165,7 +172,8 @@ export class CityLayers {
   private lotColor(tile: number): Color {
     const zone = ZONE_COLORS[this.city.built[tile]];
     if (!zone) return LOT;
-    if (this.places.level[tile] > 0) return lotColor.lerpColors(LOT, zone, 0.25);
+    // In a map view, bright zone colors would be mistaken for the colors of the view.
+    if (this.isFlat || this.places.level[tile] > 0) return lotColor.lerpColors(LOT, zone, 0.25);
     let touchesRoad = false;
     forEachNeighbor(tile, this.city.size, (next) => {
       if (this.city.built[next] === Built.Road) touchesRoad = true;

@@ -42,17 +42,23 @@ const GOALS: Goal[] = [
   },
   {
     title: 'Meet someone',
-    how: say('Pick Look, then click a person, a car, or a house. You will see who they are and exactly why they feel the way they do.'),
+    how: say('Click a house, then click a name. Or click anyone you see on the street. You will see who they are and exactly why they feel the way they do.'),
     done: (w) => w.state.seen.includes('person'),
   },
   {
     title: 'Make room for jobs',
-    how: say(`Some people here have no work. Pick Industry and mark ${rules.jobLots} tiles that touch a road. A company will build there within a day or two.`, 'industry'),
+    how: (w) => ({
+      text: `Some people here have no work. Pick Industry and mark ${rules.jobLots} tiles that touch a road. A company will build there within a day or two.${soFar(usable(w, Built.Industry) - 1, rules.jobLots)}`,
+      tool: 'industry',
+    }),
     done: (w) => usable(w, Built.Industry) > rules.jobLots,
   },
   {
     title: 'Make room for homes',
-    how: say(`Draw a new road that joins the old one. Then pick Homes and mark ${rules.homeLots} tiles along it. Land that touches no road stays empty.`, 'homes'),
+    how: (w) => ({
+      text: `Draw a new road that joins the old one. Then pick Homes and mark ${rules.homeLots} tiles along it. Land that touches no road stays empty.${soFar(usable(w, Built.Homes) - 10, rules.homeLots)}`,
+      tool: w.roads.tiles.length < rules.firstRoads ? 'road' : 'homes',
+    }),
     done: (w) => usable(w, Built.Homes) >= 10 + rules.homeLots,
   },
   {
@@ -82,6 +88,8 @@ const GOALS: Goal[] = [
     done: (w) => w.state.elections.some(({ won }) => won),
   },
 ];
+
+const soFar = (done: number, wanted: number) => (done > 0 ? ` ${done} of ${wanted} touch a road so far.` : '');
 
 /** Tiles zoned for something that touch a road, built on or not. */
 function usable(w: World, kind: number): number {
@@ -124,7 +132,8 @@ export function advice(w: World): Advice {
   if (fewJobs && empty[Built.Industry] < 2) return { text: 'There are not enough jobs, so few families want to come. Mark more land for Industry beside a road.', tool: 'industry' };
   if (totals.wantedSales > totals.shopRoom * 0.95 && empty[Built.Shops] < 2) return { text: 'The shops are full. Mark a few more tiles for Shops beside a road. They bring jobs too.', tool: 'shops' };
   if (empty[Built.Homes] < 4) return { text: 'Builders have run out of land for homes. Draw another road and mark more Homes along it.', tool: 'homes' };
-  if (cutOff > 6) return { text: `${cutOff} tiles you marked do not touch a road, so nobody can build on them. Draw a road next to them.`, tool: 'road' };
+  // A few back rows without a road are normal. It is only worth saying when most of the marked land is wasted.
+  if (cutOff > 6 && cutOff > empty[Built.Homes] + empty[Built.Shops] + empty[Built.Industry]) return { text: `${cutOff} tiles you marked do not touch a road, so nobody can build on them. Draw a road next to them.`, tool: 'road' };
   if (w.mood.happiness < 58) return { text: `People are not happy enough to stay. The biggest problem is ${FACTORS[w.mood.worst].complaint}. Open Mood to see more.`, tool: null };
   if (places.of(Built.Park).length < w.people.count / 90) return { text: 'Families like parks. Add one near the newest homes while the town grows.', tool: 'park' };
   if (fewJobs && orders(w) <= BALANCE.growth.ordersToOpen) {

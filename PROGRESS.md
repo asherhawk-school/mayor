@@ -13,7 +13,7 @@ The full plan is in [mayor-plan.md](mayor-plan.md).
 | `npm run headless -- 42 5000` | Build a city with no graphics: seed 42, 5,000 random edits |
 | `npm run build` | Type-check and make a release in `dist/` |
 
-Open http://localhost:5173/?stress for the speed test: every tile that can be built on is built on. It never saves. Press `P` in any city to show the frame rate.
+Open http://localhost:5173/?stress for a speed test with 5,000 people, or http://localhost:5173/?stress=map for a completely full map. They never save. Press `P` in any city to show the frame rate.
 
 ## Done
 
@@ -96,9 +96,45 @@ Open http://localhost:5173/?stress for the speed test: every tile that can be bu
 | 50+ fps at 3x with 5,000 residents | Pass. 54 to 58 fps in Chrome on an M1 at 2880 x 1626 with 5,004 people, while the computer was busy with other work. Drawing uses about 6% of the available time. |
 | An average simulation step takes under 8 ms | Pass. 1.3 ms. The slowest step of the day, midnight, takes about 20 ms, and it runs apart from the drawing. |
 
+### Stage 8: Polish
+- [x] Models for every building, with lit windows, street lights, and headlights at night
+- [x] Day and night, four seasons, rain, and snow. They are softer at 3x and off at 10x, so the screen never flashes. They are also off when the computer asks for less motion.
+- [x] Sound made on the spot from noise and tones, matched to what the camera is looking at. Off until the player turns it on.
+- [x] Twelve small goals that teach the game, with advice taken from the real numbers
+- [x] A newspaper every season, a list of events with their causes, and charts of the city's history
+- [x] Balance pass with bots
+
+| Done when | Result |
+|---|---|
+| A new player reaches 250 people without outside help | Pass by stand-in, not yet tried with a real new player. `tests/newPlayer.test.ts` plays 12 maps doing only what the goal card says, and only every other day. Every town passes 250 people before the first election. |
+
+### Balance bots
+
+The final run, 100 cities for each bot:
+
+| Bot | Should happen | Result |
+|---|---|---|
+| Does nothing | Loses the first election almost every time | Lost it in 100 of 100 cities |
+| Spends everything | Usually goes bankrupt | Bankrupt in 75, voted out in 18, won both votes in 7 |
+| Raises taxes to the maximum | Rich, then voted out | Voted out in all 100: 73 at the first vote and 27 at the second. A typical city had $178,557 in the bank. |
+| Fixes the biggest complaint | Wins its first two elections about 80% of the time | Won both in 81 |
+
+What this pass changed:
+
+- Newcomers arrive having heard what the locals think of the mayor (`opinion.hearsay`). Before, everyone arrived at 50 out of 100, so a fast-growing city lost votes just by growing.
+- Rivals are 2 points stronger (`elections.rivalAppeal`).
+- The fixer bot now uses buses and laws. It used to ignore long trips, traffic, and smoke.
+
+Run them again with `npm run bots`.
+
 ## Next
 
-Stage 8: Polish.
+Every stage in the plan is built. Two checks still need real people:
+
+- Stage 4: ask a friend who loses an election to explain why they lost.
+- Stage 8: watch someone who has never played reach 250 people.
+
+Ideas for later: touch-screen controls, bridges, and shadows.
 
 ## Choices the plan left open
 
@@ -120,6 +156,7 @@ All prices are in `src/config/balance.ts`.
 - The same city open in two tabs shares one autosave. The last tab to change something wins.
 - Side-by-side roads look like one wide road with no lines.
 - There is no touch-screen camera: one finger builds or pans, but pinch and two-finger turn do nothing.
+- Weather is only for looks. Street lights are not: cutting the roads budget darkens some, and crime rises.
 - The browser pane inside the Claude app ran at about 33 fps on a busy Mac in Low Power Mode, and did the same with an empty scene. Chrome on the same Mac ran at 60, so judge speed in a normal browser.
 
 ## How the code is laid out

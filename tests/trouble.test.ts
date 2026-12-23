@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/config/balance.ts';
 import { DILEMMAS } from '../src/config/dilemmas.ts';
 import { perform } from '../src/sim/actions.ts';
-import { dilemmaDay, raiseDilemma } from '../src/sim/dilemmas.ts';
+import { dilemmaDay, dilemmaView, raiseDilemma } from '../src/sim/dilemmas.ts';
+import { FACTORS } from '../src/sim/factors.ts';
 import { memoriesOf, rememberAll } from '../src/sim/memories.ts';
 import { packWorld, unpackWorld } from '../src/sim/save.ts';
 import type { NewsItem } from '../src/sim/state.ts';
@@ -110,6 +111,9 @@ describe('protests', () => {
     let guard = 0;
     while (w.state.protests.length === 0 && guard++ < 144 * 12) w.advance();
     const [protest] = w.state.protests;
+    // The card says what they are angry about.
+    const onCard = w.state.protests.find(({ area }) => area === w.state.dilemma!.area)!;
+    expect(dilemmaView(w)!.text).toContain(FACTORS[onCard.about!].complaint);
     expect(w.day).toBeGreaterThanOrEqual(3);
     expect(protest.tiles.every((tile) => w.city.built[tile] === Built.Road && w.roads.delay[tile] > 0)).toBe(true);
     const copy = unpackWorld(packWorld(w));
