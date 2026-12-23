@@ -249,7 +249,9 @@ export const BALANCE = {
     forgetBelow: 0.4,
     /** Days the biggest problem can go on with the mayor doing nothing at all. */
     patience: 6,
-    ignored: -10,
+    ignored: -9,
+    /** Extra anger for each day since the mayor last did anything. */
+    ignoredPerDay: -0.22,
     afterWin: 3,
     homeTornDown: -18,
     /** Laws are remembered by the points of happiness they add or take, times this. */
@@ -275,6 +277,58 @@ export const BALANCE = {
     broken: -12,
   },
 
+  trouble: {
+    /** Nothing goes wrong until people have been warned for this many days. */
+    warnDays: 2,
+    /** Risk below this is normal life. For fire, it is a crew about 17 minutes away. */
+    worryAt: 0.3,
+    /** Chance of a fire per day for each risky building, and the most for a whole city. */
+    fireRate: 0.0016,
+    mostFires: 0.45,
+    factoryFires: 2.5,
+    badRepairsRisk: 0.5,
+    /** Steps of 10 minutes. A tall building takes 2 longer for each level. */
+    stepsToBurn: 7,
+    stepsToSpread: 4,
+    spreadChance: 0.07,
+    /** With no fire crew, neighbors with buckets take this many times longer. */
+    noCrewSlower: 2,
+    fireLost: -16,
+    fireNearby: -3,
+    fireSaved: 5,
+    /** Crime below this level is only a feeling. Above it, people get robbed. */
+    crimeFrom: 0.3,
+    crimeRate: 0.9,
+    shopLoss: 600,
+    leastStolen: 80,
+    shareStolen: 0.3,
+    robbed: -8,
+    crimeNearby: -1.5,
+    /** A neighborhood takes to the streets when support stays below this for more than this many days. */
+    protestBelow: 38,
+    protestAdults: 25,
+    angryDays: 3,
+    protestSteps: 132,
+    protestMinutes: 15,
+    protestRest: 10,
+  },
+
+  dilemmas: {
+    firstDay: 9,
+    daysBetween: 11,
+    chance: 0.3,
+    daysToAnswer: 5,
+    leakChance: 0.8,
+    leastSecretDays: 8,
+    moreSecretDays: 16,
+    /** Reporters start asking this many days before a story runs. */
+    rumorDays: 3,
+    /** Admitting it yourself costs this share of what a scandal would. */
+    confessShare: 0.35,
+    cameraDays: 24,
+    cameraCrimeLeft: 0.75,
+  },
+
   elections: {
     /** The opinion a mayor needs for an even chance at someone's vote. */
     rivalAppeal: 64,
@@ -287,6 +341,11 @@ export const BALANCE = {
     pollEvery: 7,
     pollSize: 400,
     campaignDays: 24,
+    /** Attack ads run in the last days before a vote. */
+    adDays: 12,
+    adPoints: -2.2,
+    /** A need must cost voters this many points before a rival can make an ad about it. */
+    adFrom: 2.5,
   },
 
   growthSteps: [50, 250, 1_000, 2_500, 5_000],

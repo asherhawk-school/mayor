@@ -148,7 +148,8 @@ export class LawBook {
   }
 
   crime(area: number): number {
-    return this.w.maps.areaCrime[area] * (this.on('nightPatrols', area) ? E.crimeLeft : 1);
+    const cameras = this.w.state.camerasUntil > this.w.day ? BALANCE.dilemmas.cameraCrimeLeft : 1;
+    return this.w.maps.areaCrime[area] * (this.on('nightPatrols', area) ? E.crimeLeft : 1) * cameras;
   }
 
   /** How keen builders are to put up homes, compared with normal. */

@@ -8,7 +8,9 @@ import { planStroke, type Stroke, type TilePoint } from './sim/stroke.ts';
 import { BudgetPanel } from './ui/budgetPanel.ts';
 import { CitiesDialog, randomSeed } from './ui/citiesDialog.ts';
 import { CityHallPanel } from './ui/cityHallPanel.ts';
+import { DilemmaCard } from './ui/dilemmaCard.ts';
 import { NewsFeed } from './ui/newsFeed.ts';
+import { NewsPanel } from './ui/newsPanel.ts';
 import type { OverlayKind } from './sim/reports.ts';
 import { NEED_NAMES } from './sim/factors.ts';
 import { showBankruptcy, showElection, showGoalReached } from './ui/ending.ts';
@@ -56,7 +58,9 @@ export class Game {
   private readonly drawer = new Drawer();
   private readonly budget = new BudgetPanel((action) => this.act(action));
   private readonly mood = new MoodPanel((kind) => this.showOverlay(this.chosenOverlay === kind ? null : kind));
-  private readonly hall = new CityHallPanel((action) => this.act(action));
+  private readonly hall = new CityHallPanel((action) => this.act(action), (card) => this.dilemma.open(card));
+  private readonly dilemma = new DilemmaCard((choice) => this.act({ do: 'choose', choice }));
+  private readonly paper = new NewsPanel((tile) => this.lookAt(tile));
   private readonly news = new NewsFeed((tile) => this.lookAt(tile));
   /** The map view the player picked, and the one on screen. They differ while a tool shows its own. */
   private chosenOverlay: OverlayKind | null = null;
@@ -108,6 +112,7 @@ export class Game {
       this.send({ type: 'panel', panel: null });
     };
     byId('open-hall').addEventListener('click', () => this.togglePanel({ kind: 'hall' }));
+    byId('open-news').addEventListener('click', () => this.togglePanel({ kind: 'news' }));
     byId('open-mood').addEventListener('click', () => this.togglePanel({ kind: 'mood' }));
     byId('legend-close').addEventListener('click', () => this.showOverlay(null));
     byId('open-budget').addEventListener('click', () => this.togglePanel({ kind: 'budget' }));
@@ -149,6 +154,8 @@ export class Game {
           showBankruptcy(this.city!.name, this.endingActions);
         }
         this.over = message.over;
+        this.stage.showTroubles(message.fires, message.protests);
+        if (this.dilemma.update(message.over ? null : message.dilemma)) this.stopTime();
         byId('feelings').textContent = `Happiness ${Math.round(message.happiness)}${message.poll === null ? '' : `, poll ${Math.round(message.poll * 100)}%`}`;
         byId('money').textContent = dollars(message.money);
         byId('population').textContent = count(message.population, 'person', 'people');
@@ -293,6 +300,10 @@ export class Game {
       this.selected = null;
       this.mood.update(data.mood, this.chosenOverlay);
       this.drawer.show('mood', 'Mood', [this.mood.element]);
+    } else if (data.kind === 'news') {
+      this.selected = null;
+      this.paper.update(data.news);
+      this.drawer.show('news', 'News', [this.paper.element]);
     } else if (data.kind === 'hall') {
       this.selected = null;
       this.hall.update(data.hall);

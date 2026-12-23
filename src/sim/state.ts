@@ -1,4 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
+import type { OpenDilemma, Secret } from './dilemmas.ts';
+import type { Fire, Protest } from './trouble.ts';
 import type { LawInForce } from './laws.ts';
 import type { MayorPromise } from './promises.ts';
 import type { ElectionResult, Poll, Rival } from './elections.ts';
@@ -39,6 +41,10 @@ export interface NewsItem {
   tone: Tone;
   /** Where it happened, if it happened somewhere. */
   tile?: number;
+  /** For things that go wrong: what caused it, and the day people were first warned. */
+  kind?: 'fire' | 'crime' | 'protest' | 'scandal' | 'ad';
+  why?: string[];
+  warnedOn?: number;
 }
 
 /** One finished day in the city's history. `opening` plus every line equals `closing`. */
@@ -97,6 +103,16 @@ export interface WorldState {
   news: NewsItem[];
   /** How many news items there have ever been. */
   newsCount: number;
+  /** The day each risk was first pointed out, by kind and neighborhood, such as "fire 12". */
+  warned: Record<string, number>;
+  fires: Fire[];
+  protests: Protest[];
+  angryDays: Record<number, number>;
+  dilemma: OpenDilemma | null;
+  dilemmasSeen: string[];
+  lastDilemma: number;
+  secrets: Secret[];
+  camerasUntil: number;
 }
 
 export function newState(money: number): WorldState {
@@ -126,5 +142,14 @@ export function newState(money: number): WorldState {
     lastSpeech: -99,
     news: [],
     newsCount: 0,
+    warned: {},
+    fires: [],
+    protests: [],
+    angryDays: {},
+    dilemma: null,
+    dilemmasSeen: [],
+    lastDilemma: 0,
+    secrets: [],
+    camerasUntil: -1,
   };
 }

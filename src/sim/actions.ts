@@ -1,6 +1,7 @@
 import { BALANCE } from '../config/balance.ts';
 import { book, borrowLimit, clamp } from './economy.ts';
 import type { LawId } from '../config/laws.ts';
+import { choose, comeClean } from './dilemmas.ts';
 import { changeLaw } from './laws.ts';
 import { makePromise, type PromiseKind } from './promises.ts';
 import type { Department } from './state.ts';
@@ -15,6 +16,8 @@ export type Action =
   | { do: 'fund'; department: Department; level: number }
   | { do: 'law'; id: LawId; on: boolean; areas: number[] | null }
   | { do: 'promise'; kind: PromiseKind; days: number }
+  | { do: 'choose'; choice: number }
+  | { do: 'comeClean'; secret: number }
   | { do: 'borrow'; amount: number }
   | { do: 'repay'; amount: number };
 
@@ -40,6 +43,10 @@ export function perform(w: World, action: Action): string | null {
       changeLaw(w, action.id, action.on && action.areas?.length !== 0, areas);
       return null;
     }
+    case 'choose':
+      return choose(w, action.choice);
+    case 'comeClean':
+      return comeClean(w, action.secret);
     case 'promise':
       return makePromise(w, action.kind, action.days);
     case 'borrow': {

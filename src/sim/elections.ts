@@ -1,7 +1,8 @@
 import { BALANCE } from '../config/balance.ts';
+import { PERSONALITIES } from '../config/rivals.ts';
 import { DAYS_PER_TERM, nextElection } from './calendar.ts';
-import { FACTORS, FACTOR_COUNT, NEEDS, NEED_OF, type Need } from './factors.ts';
-import { memoriesOf, memoryText, rememberAll, type MemoryKind } from './memories.ts';
+import { FACTORS, FACTOR_COUNT, NEEDS, NEED_NAMES, NEED_OF, type Need } from './factors.ts';
+import { memoriesOf, memoryText, remember, rememberAll, type MemoryKind } from './memories.ts';
 import { FIRST_NAMES, LAST_NAMES, areaName } from './names.ts';
 import type { World } from './world.ts';
 
@@ -13,6 +14,8 @@ export interface Rival {
   campaign: Need;
   /** Points better or worse than a typical rival. */
   strength: number;
+  /** Which of `PERSONALITIES`. */
+  personality: number;
 }
 
 export interface Poll {
@@ -46,7 +49,13 @@ export interface ElectionResult {
 
 export function newRival(w: World): Rival {
   const { dice } = w;
-  return { name: `${dice.pick(FIRST_NAMES)} ${dice.pick(LAST_NAMES)}`, campaign: weakestNeed(w), strength: (dice.roll() * 2 - 1) * elections.rivalSpread };
+  const personality = dice.below(PERSONALITIES.length);
+  return {
+    name: `${dice.pick(FIRST_NAMES)} ${dice.pick(LAST_NAMES)}`,
+    campaign: weakestNeed(w),
+    strength: PERSONALITIES[personality].strength + (dice.roll() * 2 - 1) * elections.rivalSpread,
+    personality,
+  };
 }
 
 /** The need that costs voters the most. */
@@ -75,7 +84,11 @@ export function politics(w: World): void {
   complainIfIgnored(w);
   if (day === 0) return;
   const daysLeft = nextElection(day) - day;
-  if (daysLeft === elections.campaignDays && state.rival) state.rival.campaign = weakestNeed(w);
+  if (daysLeft === elections.campaignDays && state.rival) {
+    state.rival.campaign = weakestNeed(w);
+    w.tell(`${state.rival.name}, ${personalityOf(state.rival).about}, is running against you. Their big issue is ${NEED_NAMES[state.rival.campaign].toLowerCase()}.`);
+  }
+  if (daysLeft <= elections.adDays && daysLeft > 0) attackAd(w, daysLeft);
   if (day % elections.pollEvery === 0) state.polls.push(takePoll(w));
   if (day % DAYS_PER_TERM === 0) holdElection(w);
 }
@@ -93,8 +106,53 @@ function complainIfIgnored(w: World): void {
   if (waited === opinion.patience - 2) w.tell(`People are asking when you will do something about ${FACTORS[mood.worst].complaint}.`, 'bad');
   if (waited < opinion.patience) return;
   problem.complained = day;
-  rememberAll(w, 'ignored', opinion.ignored, mood.worst);
+  rememberAll(w, 'ignored', opinion.ignored + opinion.ignoredPerDay * (day - state.lastActed), mood.worst);
 }
+
+export function personalityOf(rival: Rival) {
+  return PERSONALITIES[rival.personality ?? 0];
+}
+
+/** In the last days before a vote, the rival buys ads. They only work on something real. */
+function attackAd(w: World, daysLeft: number): void {
+  const { state, people } = w;
+  const rival = state.rival!;
+  const { adPower, adEvery, id } = personalityOf(rival);
+  if (daysLeft % adEvery !== 0) return;
+  const digs = id === 'careful' ? 1.5 : 1;
+  const points = elections.adPoints * adPower;
+  const recent = (day: number) => w.day - day <= DAYS_PER_TERM;
+  const broken = state.promises.find((promise) => promise.status === 'broken' && recent(promise.due));
+  const scandal = state.secrets.find((secret) => secret.status === 'leaked' && recent(secret.leaksOn));
+  const need = NEEDS.indexOf(rival.campaign);
+  if (scandal && daysLeft % 2 === 0) {
+    rememberAll(w, 'attackAd', points * digs, NEEDS.length + 1);
+    return w.report('ad', `${rival.name}'s new ad: "This mayor ${scandal.text}. What else are they hiding?"`, undefined, ['A scandal gave them something to talk about'], scandal.leaksOn);
+  }
+  if (broken) {
+    rememberAll(w, 'attackAd', points * 0.8 * digs, NEEDS.length);
+    return w.report('ad', `${rival.name}'s new ad: "The mayor made a promise: ${broken.text.toLowerCase()}. Did it happen? No."`, undefined, ['A broken promise gave them something to talk about'], broken.madeOn);
+  }
+  if (w.mood.needs[need] < elections.adFrom) return;
+  let reached = 0;
+  for (let r = 0; r < people.top; r++) {
+    if (!people.alive[r] || !people.isAdult(r) || lostOn(w, r, need) < elections.adFrom) continue;
+    remember(w, r, 'attackAd', points, need);
+    reached++;
+  }
+  if (reached === 0) return;
+  const campaignDay = w.day + daysLeft - elections.campaignDays;
+  w.report('ad', `${rival.name}'s new ad: "${AD_LINES[rival.campaign]}"`, undefined, [`${NEED_NAMES[rival.campaign]} costs the average person ${w.mood.needs[need].toFixed(1)} points`], campaignDay);
+}
+
+const AD_LINES: Record<Need, string> = {
+  housing: 'Can you still afford your home? The mayor had four years to fix this.',
+  job: 'Is your pay enough? Is there a job for you? Ask the mayor why not.',
+  safety: 'When you call for help, who comes? And how long does it take?',
+  commute: 'How long did you sit in traffic today? The mayor did not notice.',
+  fun: 'When was the last time you had fun in this city?',
+  air: 'Take a deep breath. Do you taste that? The mayor thinks it is fine.',
+};
 
 export function takePoll(w: World): Poll {
   const { people, dice } = w;

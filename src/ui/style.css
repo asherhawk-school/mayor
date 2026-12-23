@@ -835,6 +835,59 @@ button[aria-pressed='true'] {
   white-space: nowrap;
 }
 
+#dilemma {
+  max-width: 480px;
+}
+
+#dilemma-choices {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 10px;
+}
+
+#dilemma-choices button {
+  display: grid;
+  gap: 2px;
+  padding: 11px 15px;
+  text-align: left;
+}
+
+#dilemma-choices span {
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.desk article {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid #c4622d;
+  border-radius: 10px;
+}
+
+.paper article {
+  padding: 2px 0 8px 11px;
+  border-left: 4px solid var(--line);
+  margin-bottom: 8px;
+}
+
+.paper article.good {
+  border-left-color: #2f8f5b;
+}
+
+.paper article.bad {
+  border-left-color: #c8443a;
+}
+
+.paper .why-line {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
 #ending-body {
   display: grid;
   gap: 12px;

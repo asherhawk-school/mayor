@@ -1,23 +1,25 @@
 import type { Action } from '../sim/actions.ts';
 import type { City } from '../sim/city.ts';
 import type { CityHallReport } from '../sim/cityHall.ts';
+import type { DilemmaView } from '../sim/dilemmas.ts';
 import type { PersonDetail, PlaceDetail } from '../sim/describe.ts';
 import type { ElectionResult } from '../sim/elections.ts';
-import type { BudgetReport, MoodReport, OverlayKind } from '../sim/reports.ts';
+import type { BudgetReport, MoodReport, NewsReport, OverlayKind } from '../sim/reports.ts';
 import type { SaveInfo } from '../sim/save.ts';
 import type { NewsItem, WorldState } from '../sim/state.ts';
 import type { Stroke } from '../sim/stroke.ts';
 import type { TripBatch } from '../sim/trips.ts';
 
 /** What the side panel is showing. The simulation keeps sending fresh details while it is open. */
-export type PanelRequest = { kind: 'person'; id: number } | { kind: 'place'; tile: number } | { kind: 'budget' } | { kind: 'mood' } | { kind: 'hall' };
+export type PanelRequest = { kind: 'person'; id: number } | { kind: 'place'; tile: number } | { kind: 'budget' } | { kind: 'mood' } | { kind: 'hall' } | { kind: 'news' };
 
 export type PanelData =
   | { kind: 'person'; person: PersonDetail }
   | { kind: 'place'; place: PlaceDetail }
   | { kind: 'budget'; budget: BudgetReport }
   | { kind: 'mood'; mood: MoodReport }
-  | { kind: 'hall'; hall: CityHallReport };
+  | { kind: 'hall'; hall: CityHallReport }
+  | { kind: 'news'; news: NewsReport };
 
 /** Messages from the page to the simulation. */
 export type ToSim =
@@ -61,6 +63,10 @@ export type FromSim =
       /** The latest poll, or null before the first. */
       poll: number | null;
       undoCount: number;
+      /** Tiles on fire, and the middle of each road block. */
+      fires: number[];
+      protests: number[];
+      dilemma: DilemmaView | null;
       trips: TripBatch | null;
       places: PlaceChanges | null;
     }

@@ -37,7 +37,7 @@ export class MoodPanel {
   update(report: MoodReport, showing: OverlayKind | null): void {
     const { poll, rival, daysToElection } = report;
     const when = daysToElection === 0 ? 'The election is today' : `The election is in ${count(daysToElection, 'day')}`;
-    const against = rival ? `, against ${rival.name}. They are running on ${rival.topic}` : '';
+    const against = rival ? `, against ${rival.name}, ${rival.about}. ${rival.style} Their issue is ${rival.topic}` : '';
     this.election.textContent = `${when}${against}.${
       poll ? ` Latest poll: ${percent(poll.share)} would vote for you, give or take ${percent(poll.margin)}.` : ' The first poll comes after a week.'
     }`;

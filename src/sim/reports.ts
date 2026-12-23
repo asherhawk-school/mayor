@@ -1,10 +1,10 @@
 import { BALANCE } from '../config/balance.ts';
 import { averageRent, bills, borrowLimit, countUp, orders } from './economy.ts';
 import { climate } from './growth.ts';
-import { DEPARTMENTS, type Department, type Line, type Lines } from './state.ts';
+import { DEPARTMENTS, type Department, type Line, type Lines, type NewsItem } from './state.ts';
 import { nextElection } from './calendar.ts';
 import { FACTORS, FACTOR_COUNT, NEEDS, NEED_NAMES, NEED_OF, NEED_WEIGHTS, type Need } from './factors.ts';
-import type { Poll } from './elections.ts';
+import { personalityOf, type Poll } from './elections.ts';
 import { Built } from './tiles.ts';
 import type { World } from './world.ts';
 
@@ -61,7 +61,7 @@ export interface MoodReport {
   history: { day: number; happiness: number; support: number }[];
   needs: { need: Need; name: string; lost: number; most: number }[];
   complaints: { text: string; share: number; points: number }[];
-  rival: { name: string; topic: string } | null;
+  rival: { name: string; topic: string; about: string; style: string } | null;
   daysToElection: number;
 }
 
@@ -92,9 +92,18 @@ export function moodReport(w: World): MoodReport {
       .filter(({ share }) => share >= 0.02)
       .sort((a, b) => b.share * b.points - a.share * a.points)
       .slice(0, 6),
-    rival: state.rival && { name: state.rival.name, topic: NEED_NAMES[state.rival.campaign].toLowerCase() },
+    rival: state.rival && { name: state.rival.name, topic: NEED_NAMES[state.rival.campaign].toLowerCase(), about: personalityOf(state.rival).about, style: personalityOf(state.rival).style },
     daysToElection: nextElection(w.day) - w.day,
   };
+}
+
+export interface NewsReport {
+  /** Newest first. */
+  items: NewsItem[];
+}
+
+export function newsReport(w: World): NewsReport {
+  return { items: [...w.state.news].reverse() };
 }
 
 export type OverlayKind = Need | 'support';

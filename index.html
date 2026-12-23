@@ -33,6 +33,7 @@
 
     <nav id="menu" aria-label="Game">
       <button type="button" class="card" id="open-mood">Mood</button>
+      <button type="button" class="card" id="open-news">News</button>
       <button type="button" class="card" id="open-hall">City Hall</button>
       <button type="button" class="card" id="open-budget">Budget</button>
       <button type="button" class="card" id="open-cities">Cities</button>
@@ -62,6 +63,13 @@
       <form method="dialog" id="ending-actions"></form>
     </dialog>
 
+    <dialog id="dilemma" aria-labelledby="dilemma-title">
+      <h2 id="dilemma-title"></h2>
+      <p id="dilemma-text"></p>
+      <div id="dilemma-choices"></div>
+      <form method="dialog"><button class="link" id="dilemma-later">Decide later</button></form>
+    </dialog>
+
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
       <p>You are the mayor of a small town. Grow it to 5,000 people without being voted out. Draw roads, then mark land beside them for homes, shops, and industry. People move in when there are jobs, homes, and a reason to be happy.</p>
@@ -73,6 +81,7 @@
         <dt>Meet people</dt><dd>With the Look tool, click a person, a car, or a building. Each person shows exactly why they feel the way they do.</dd>
         <dt>Elections</dt><dd>There is one every four years, which is 48 days. Open <b>Mood</b> to see what bothers people and how the vote looks.</dd>
         <dt>City Hall</dt><dd>Give speeches with a promise and a deadline. People remember if you keep it. Laws open at 1,000 people, and each one helps some people and hurts others.</dd>
+        <dt>Trouble</dt><dd>Fires, crime, protests, and scandals always have a cause, and you are warned first. Open <b>News</b> to see why something happened.</dd>
         <dt>Undo</dt><dd><kbd>⌘ Z</kbd> or <kbd>Ctrl Z</kbd></dd>
         <dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, the arrow keys, or hold <kbd>Space</kbd> and drag</dd>
         <dt>Turn and tilt</dt><dd><kbd>Q</kbd> <kbd>E</kbd> and <kbd>R</kbd> <kbd>F</kbd>, or drag with the right button</dd>

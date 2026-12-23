@@ -24,6 +24,12 @@ const BOXES: Record<number, { width: number[]; height: number[]; color: number }
   [Built.BusStop]: { width: [0.3], height: [0.4], color: 0xe8b63a },
 };
 
+/** How tall a building is drawn. */
+export function heightOf(kind: number, level: number): number {
+  const box = BOXES[kind];
+  return box ? (box.height[level - 1] ?? box.height[0]) : 0;
+}
+
 /** One instanced shape for each kind and size of building. */
 export class Buildings {
   readonly group = new Group();

@@ -1,6 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import { LAWS } from '../config/laws.ts';
-import { FACTORS } from './factors.ts';
+import { FACTORS, NEEDS, NEED_NAMES } from './factors.ts';
 import { MAX_MEMORIES } from './people.ts';
 import type { World } from './world.ts';
 
@@ -23,6 +23,18 @@ export const MEMORIES = {
   promiseBroken: { fade: 0.985, text: (about: number, w: World) => `Mayor broke a promise: ${lowerFirst(promiseText(w, about))}` },
   lawPassed: { fade: 0.95, text: (about: number) => `Mayor passed a law: ${lowerFirst(LAWS[about].name)}` },
   lawEnded: { fade: 0.95, text: (about: number) => `Mayor ended a law: ${lowerFirst(LAWS[about].name)}` },
+  robbed: { fade: 0.95, text: () => 'I was robbed' },
+  crimeNearby: { fade: 0.92, text: () => 'Someone near me was robbed' },
+  fireLost: { fade: 0.97, text: () => 'Fire crews came too late' },
+  fireNearby: { fade: 0.93, text: () => 'A building near me burned down' },
+  fireSaved: { fade: 0.95, text: () => 'Fire crews saved the building' },
+  heard: { fade: 0.95, text: () => 'Mayor listened to our protest' },
+  policed: { fade: 0.96, text: () => 'Mayor sent the police to our protest' },
+  cleanedUp: { fade: 0.94, text: () => 'Mayor cleaned up a leak near us' },
+  niceAds: { fade: 0.93, text: () => 'I keep seeing good things about the mayor' },
+  scandal: { fade: 0.975, text: (about: number, w: World) => `Mayor ${w.state.secrets[about]?.text ?? 'kept a secret'}` },
+  confessed: { fade: 0.95, text: (about: number, w: World) => `Mayor admitted a secret: ${w.state.secrets[about]?.text ?? 'something'}` },
+  attackAd: { fade: 0.9, text: (about: number) => (about < NEEDS.length ? `Ads about ${NEED_NAMES[NEEDS[about]].toLowerCase()}` : about === NEEDS.length ? 'Ads about broken promises' : 'Ads about the scandal') },
 } as const satisfies Record<string, { fade: number; text: (about: number, w: World) => string }>;
 
 function promiseText(w: World, id: number): string {

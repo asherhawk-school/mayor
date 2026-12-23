@@ -1,5 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import type { LawId } from '../config/laws.ts';
+import { dilemmaView, type DilemmaView } from './dilemmas.ts';
 import type { LawEffect, LawPreviews } from './laws.ts';
 import { areaName } from './names.ts';
 import { possiblePromises, promiseProgress, speechProblem, type MayorPromise, type PromiseKind } from './promises.ts';
@@ -16,6 +17,9 @@ export interface CityHallReport {
   areaLawsAt: number | null;
   laws: { id: LawId; areas: number[] | null | undefined; effect: LawEffect }[];
   neighborhoods: { area: number; name: string; people: number }[];
+  dilemma: DilemmaView | null;
+  /** Things the mayor could still admit. */
+  secrets: { id: number; text: string; cost: number }[];
 }
 
 export function cityHallReport(w: World, previews: LawPreviews): CityHallReport {
@@ -42,5 +46,9 @@ export function cityHallReport(w: World, previews: LawPreviews): CityHallReport 
     areaLawsAt: state.peak >= unlockAt.areaLaws ? null : unlockAt.areaLaws,
     laws: previews.all().map(({ id, effect }) => ({ id, areas: state.laws.find((law) => law.id === id)?.areas, effect })),
     neighborhoods,
+    dilemma: dilemmaView(w),
+    secrets: state.secrets
+      .filter(({ status }) => status === 'hidden')
+      .map(({ id, text, points }) => ({ id, text, cost: Math.round(-points * BALANCE.dilemmas.confessShare) })),
   };
 }

@@ -2,6 +2,7 @@ import { BALANCE } from '../config/balance.ts';
 import { LAWS, type LawId } from '../config/laws.ts';
 import type { Action } from '../sim/actions.ts';
 import type { CityHallReport } from '../sim/cityHall.ts';
+import type { DilemmaView } from '../sim/dilemmas.ts';
 import type { PromiseKind } from '../sim/promises.ts';
 import { count, dollars, el } from './page.ts';
 
@@ -19,8 +20,15 @@ export class CityHallPanel {
   private readonly laws = new Map<LawId, LawCard>();
   private readonly lawList = el('div', { className: 'laws' });
   private optionsKey = '';
+  /** Offers waiting for an answer, and secrets. */
+  private readonly desk = el('div', { className: 'desk' });
+  private deskKey = '';
+  private readonly perform: (action: Action) => void;
+  private readonly openCard: (card: DilemmaView) => void;
 
-  constructor(perform: (action: Action) => void) {
+  constructor(perform: (action: Action) => void, openCard: (card: DilemmaView) => void) {
+    this.perform = perform;
+    this.openCard = openCard;
     for (const days of BALANCE.promises.lengths) {
       this.deadline.append(el('option', { value: String(days), textContent: `within ${days / BALANCE.time.daysPerYear === 1 ? 'a year' : `${days / BALANCE.time.daysPerYear} years`} (${days} days)` }));
     }
@@ -36,6 +44,7 @@ export class CityHallPanel {
       this.lawList.append(card.element);
     }
     this.element.append(
+      this.desk,
       el('h3', { textContent: 'Your promises' }),
       this.promises,
       el('h3', { textContent: 'Give a speech' }),
@@ -62,6 +71,7 @@ export class CityHallPanel {
             return item;
           })),
     );
+    this.updateDesk(report);
     const key = options.map(({ kind, text }) => kind + text).join();
     if (key !== this.optionsKey && document.activeElement !== this.choice) {
       this.optionsKey = key;
@@ -79,6 +89,30 @@ export class CityHallPanel {
         ? `You can pass laws once ${lawsAt.toLocaleString('en-US')} people live here. This is what each one would do today.`
         : `At ${areaLawsAt?.toLocaleString('en-US')} people you can pass a law for only some neighborhoods.`;
     for (const law of report.laws) this.laws.get(law.id)!.update(law, report);
+  }
+
+  private updateDesk({ dilemma, secrets }: CityHallReport): void {
+    const key = JSON.stringify([dilemma, secrets]);
+    if (key === this.deskKey) return;
+    this.deskKey = key;
+    this.desk.replaceChildren();
+    if (dilemma) {
+      const answer = el('button', { type: 'button', className: 'primary', textContent: 'Decide' });
+      answer.addEventListener('click', () => this.openCard(dilemma));
+      const card = el('article');
+      card.append(el('b', { textContent: dilemma.title }), el('p', { textContent: dilemma.text }), answer);
+      this.desk.append(el('h3', { textContent: 'On your desk' }), card);
+    }
+    if (secrets.length > 0) {
+      this.desk.append(el('h3', { textContent: 'Your secrets' }));
+      for (const { id, text, cost } of secrets) {
+        const tell = el('button', { type: 'button', textContent: `Come clean (-${cost} support)` });
+        tell.addEventListener('click', () => this.perform({ do: 'comeClean', secret: id }));
+        const card = el('article');
+        card.append(el('p', { textContent: `You ${text}. Nobody knows yet. A scandal would hurt about three times as much.` }), tell);
+        this.desk.append(card);
+      }
+    }
   }
 }
 

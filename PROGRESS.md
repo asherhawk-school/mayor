@@ -74,9 +74,21 @@ Open http://localhost:5173/?stress for the speed test: every tile that can be bu
 | No law is simply good or bad for everyone | Pass. `tests/laws.test.ts` measures all twelve in two towns. Each one helps at least 2% of people and hurts at least 2%. |
 | A broken promise visibly changes votes | Pass. The same city loses more than 8 points of the vote when one promise is broken. |
 
+### Stage 6: Trouble
+- [x] Crime from unemployment, dark streets, and too few police
+- [x] Fires that start where help is slow, spread, and are fought by a fire engine you can watch
+- [x] Protests that block a busy road when a neighborhood has had enough
+- [x] Offers with a catch, secrets, rumors, and scandals
+- [x] Rivals with names, personalities, and attack ads
+- [x] A News page that says why each thing happened
+
+| Done when | Result |
+|---|---|
+| Every event has a cause the player could have noticed and prevented | Pass. `tests/trouble.test.ts` checks that every event names its cause and came at least 2 days after a warning, and that a well-run town has no trouble for 30 days. |
+
 ## Next
 
-Stage 6: Trouble.
+Stage 7: Scale to 5,000.
 
 ## Choices the plan left open
 

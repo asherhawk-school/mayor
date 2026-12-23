@@ -18,7 +18,10 @@ import { STEPS_PER_DAY, act, favorite, leaveBuilding } from './routine.ts';
 import { Dice } from './rng.ts';
 import type { Stroke } from './stroke.ts';
 import { Built, isService } from './tiles.ts';
-import { newState, type Tone, type WorldState } from './state.ts';
+import { newState, type NewsItem, type Tone, type WorldState } from './state.ts';
+import { dilemmaDay } from './dilemmas.ts';
+import { placeName } from './describe.ts';
+import { restoreProtests, troubleDay, troubleStep } from './trouble.ts';
 import type { TripLog } from './trips.ts';
 
 const OVER: StrokeResult = { ok: false, reason: 'over' };
@@ -99,6 +102,7 @@ export class World {
     if (time === 0) this.midnight();
     else if (time <= Maps.parts) this.maps.refreshPart(time - 1);
     if (this.state.over) return;
+    if (this.state.fires.length > 0 || this.state.protests.length > 0) troubleStep(this);
     for (let r = 0; r < people.top; r++) if (people.alive[r] && people.next[r] <= this.step) act(this, r);
     // Once a day per person, spread evenly over the day.
     for (let r = time; r < people.top; r += STEPS_PER_DAY) if (people.alive[r]) this.tend(r);
@@ -110,6 +114,8 @@ export class World {
     closeDay(this);
     growDay(this);
     checkPromises(this);
+    troubleDay(this);
+    dilemmaDay(this);
     politics(this);
   }
 
@@ -132,6 +138,17 @@ export class World {
     if (state.news.length > 80) state.news.shift();
   }
 
+  /** Something went wrong. Always says what caused it and when there was a warning. */
+  report(kind: NewsItem['kind'], text: string, tile: number | undefined, why: string[], warnedOn: number): void {
+    this.tell(text, 'bad', tile);
+    Object.assign(this.state.news.at(-1)!, { kind, why, warnedOn });
+  }
+
+  nameOf(tile: number): string {
+    const name = placeName(this, tile);
+    return this.city.built[tile] === Built.Homes ? { House: 'a house', Apartments: 'an apartment building', Tower: 'a tower' }[name] ?? name : name;
+  }
+
   /** Rebuilds what is worked out from saved data rather than saved itself. */
   afterLoad(): void {
     this.places.changed();
@@ -141,6 +158,7 @@ export class World {
     this.totals = countUp(this);
     this.mood = cityMood(this);
     this.state.rival ??= newRival(this);
+    restoreProtests(this);
   }
 
   // ---- Building ----

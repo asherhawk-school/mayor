@@ -24,6 +24,7 @@ export interface Spot {
 const SHIRTS = [0xd8574a, 0x3f7fbf, 0xe3a93c, 0x5a9a68, 0x8c62a8, 0xe6e1d3, 0x6fb3b8, 0xd98aa5].map((hex) => new Color(hex));
 const CARS = [0xc9493d, 0x3a6ea5, 0xf0ede4, 0x6f8792, 0xb9c6cc, 0xd9a441, 0x4f7f5e].map((hex) => new Color(hex));
 const BUS = new Color(0xe8b63a);
+const ENGINE = new Color(0xd42a1e);
 
 /** Draws everyone who is on their way somewhere. Every car on screen is a real trip by a real resident. */
 export class Crowd {
@@ -52,7 +53,8 @@ export class Crowd {
       const [person, by, start, end, first, last] = trips.subarray(i, i + TRIP_FIELDS);
       const trip = { person, by, start, end, path: tiles.subarray(first, last) };
       this.trips.push(trip);
-      this.byPerson.set(person, trip);
+      // Fire engines belong to nobody.
+      if (person >= 0) this.byPerson.set(person, trip);
     }
   }
 
@@ -83,8 +85,8 @@ export class Crowd {
         const bob = Math.abs(Math.sin(clock * 40 + trip.person)) * 0.025;
         layer.set(layer.count, place(spot.x, 0.04 + bob, spot.z, spot.turn), SHIRTS[trip.person % SHIRTS.length]);
       } else {
-        const color = trip.by === By.Bus ? BUS : CARS[trip.person % CARS.length];
-        layer.set(layer.count, place(spot.x, 0.05, spot.z, spot.turn, trip.by === By.Bus ? 1.5 : 1), color);
+        const color = trip.by === By.Bus ? BUS : trip.by === By.Engine ? ENGINE : CARS[trip.person % CARS.length];
+        layer.set(layer.count, place(spot.x, 0.05, spot.z, spot.turn, trip.by >= By.Bus ? 1.5 : 1), color);
       }
     }
   }
@@ -100,7 +102,7 @@ export class Crowd {
     let best = -1;
     let bestDistance = reach;
     for (const trip of this.trips) {
-      if (clock < trip.start || clock >= trip.end || (trip.by === By.Foot && view.distance >= CROWD.peopleDistance)) continue;
+      if (trip.person < 0 || clock < trip.start || clock >= trip.end || (trip.by === By.Foot && view.distance >= CROWD.peopleDistance)) continue;
       const spot = this.along(trip, clock);
       const distance = Math.hypot(spot.x - x, spot.z - z);
       if (distance < bestDistance) {
@@ -146,7 +148,7 @@ export function shade(geometry: BufferGeometry, hex: number): BufferGeometry {
   return geometry;
 }
 
-function personShape(): BufferGeometry {
+export function personShape(): BufferGeometry {
   const body = shade(new BoxGeometry(0.11, 0.17, 0.08).translate(0, 0.15, 0), 0xffffff);
   const legs = shade(new BoxGeometry(0.09, 0.09, 0.06).translate(0, 0.045, 0), 0x7d8794);
   const head = shade(new SphereGeometry(0.052, 6, 5).translate(0, 0.285, 0).toNonIndexed(), 0xe8c9a8);

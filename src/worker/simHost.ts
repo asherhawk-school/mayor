@@ -5,7 +5,8 @@ import { copyCity, createCity } from '../sim/city.ts';
 import { cityHallReport } from '../sim/cityHall.ts';
 import { describePerson, describePlace } from '../sim/describe.ts';
 import { LawPreviews } from '../sim/laws.ts';
-import { budgetReport, moodReport, overlay, type OverlayKind } from '../sim/reports.ts';
+import { dilemmaView } from '../sim/dilemmas.ts';
+import { budgetReport, moodReport, newsReport, overlay, type OverlayKind } from '../sim/reports.ts';
 import { makeSave, readSave, type SaveInfo, type SaveRecord } from '../sim/save.ts';
 import { fillCity } from '../sim/stress.ts';
 import { foundTown, layOutTown } from '../sim/town.ts';
@@ -232,6 +233,9 @@ export class SimHost {
       happiness: world.mood.happiness,
       poll: world.state.polls.at(-1)?.share ?? null,
       undoCount: world.undoCount,
+      fires: world.state.fires.filter(({ began }) => began <= world.step).map(({ tile }) => tile),
+      protests: world.state.protests.map(({ tiles }) => tiles[0]),
+      dilemma: dilemmaView(world),
       trips: world.trips?.take() ?? null,
       places: changed.length > 0 ? this.placeChanges(changed) : null,
     });
@@ -267,6 +271,7 @@ export class SimHost {
     if (!panel) return;
     if (panel.kind === 'budget') return this.post({ type: 'panel', data: { kind: 'budget', budget: budgetReport(world) } });
     if (panel.kind === 'hall') return this.post({ type: 'panel', data: { kind: 'hall', hall: cityHallReport(world, this.previews) } });
+    if (panel.kind === 'news') return this.post({ type: 'panel', data: { kind: 'news', news: newsReport(world) } });
     if (panel.kind === 'mood') return this.post({ type: 'panel', data: { kind: 'mood', mood: moodReport(world) } });
     if (panel.kind === 'person') {
       if (world.people.alive[panel.id]) return this.post({ type: 'panel', data: { kind: 'person', person: describePerson(world, panel.id) } });

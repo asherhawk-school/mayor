@@ -3,12 +3,13 @@ import { CAMERA, COLORS } from '../config/view.ts';
 import type { City } from '../sim/city.ts';
 import type { StrokePlan, Tool } from '../sim/stroke.ts';
 import type { TripBatch } from '../sim/trips.ts';
-import type { PlaceView } from './buildings.ts';
+import { heightOf, type PlaceView } from './buildings.ts';
 import { CameraRig } from './cameraRig.ts';
 import { CityLayers } from './cityLayers.ts';
 import { Crowd, type Spot } from './crowd.ts';
 import { Overlay } from './overlay.ts';
 import { Preview } from './preview.ts';
+import { Troubles } from './troubles.ts';
 
 /** Owns everything that is drawn in 3D. */
 export class Stage {
@@ -21,6 +22,10 @@ export class Stage {
   private preview: Preview | null = null;
   private crowd: Crowd | null = null;
   private overlay: Overlay | null = null;
+  private troubles: Troubles | null = null;
+  private places: PlaceView | null = null;
+  /** Real seconds since the page opened, for things that move even when the game is paused. */
+  private time = 0;
   private readonly marker = new Mesh(
     new ConeGeometry(0.16, 0.34, 4).rotateX(Math.PI),
     new MeshBasicMaterial({ color: 0xe8452f, depthTest: false }),
@@ -46,6 +51,7 @@ export class Stage {
   }
 
   showCity(city: City, places: PlaceView): void {
+    this.places = places;
     if (this.layers) {
       this.layers.show(city, places);
     } else {
@@ -53,6 +59,8 @@ export class Stage {
       this.preview = new Preview(city.size);
       this.crowd = new Crowd(city.size);
       this.overlay = new Overlay(city.size);
+      this.troubles = new Troubles(city.size);
+      this.scene.add(this.troubles.group);
       this.scene.add(this.layers.group, this.preview.group, this.crowd.group, this.overlay.mesh);
     }
     this.crowd!.clear();
@@ -68,6 +76,11 @@ export class Stage {
   showOverlay(values: Uint8Array | null): void {
     this.overlay?.show(values);
     this.layers?.flatten(values !== null);
+  }
+
+  /** Tiles on fire, and roads blocked by protesters. */
+  showTroubles(fires: number[], protests: number[]): void {
+    this.troubles?.show(fires, protests);
   }
 
   addTrips(batch: TripBatch): void {
@@ -108,7 +121,10 @@ export class Stage {
 
   render(seconds: number): void {
     this.rig.update(seconds);
+    this.time += seconds;
     this.crowd?.update(this.clock, this.rig.view);
+    const { places } = this;
+    if (places) this.troubles?.update(this.time, (tile) => heightOf(places.kind[tile], places.level[tile]));
     const { x, y, z } = this.rig.position();
     this.camera.position.set(x, y, z);
     this.camera.lookAt(this.rig.view.x, 0, this.rig.view.z);

@@ -9,7 +9,7 @@ export const FRIENDS = BALANCE.residents.maxFriends;
 export const MAX_MEMORIES = BALANCE.residents.maxMemories;
 
 export const Doing = { Asleep: 0, Home: 1, Travel: 2, Work: 3, School: 4, Shop: 5, Park: 6, Visit: 7 } as const;
-export const By = { Foot: 0, Car: 1, Bus: 2 } as const;
+export const By = { Foot: 0, Car: 1, Bus: 2, Engine: 3 } as const;
 
 /**
  * Every resident, stored as one list per fact instead of one object per person.
