@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mayor</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23a7ba86'/><path d='M6 0h4v16H6z' fill='%23454b50'/><path d='M7.5 2h1v4h-1zM7.5 10h1v4h-1z' fill='%23e9e4d2'/></svg>" />
+    <link rel="stylesheet" href="/src/ui/style.css" />
+  </head>
+  <body class="loading">
+    <canvas id="map" aria-label="City map" tabindex="-1"></canvas>
+
+    <header class="card" id="status">
+      <h1 id="city-name"></h1>
+      <p id="money"></p>
+      <p id="autosave" role="status"></p>
+    </header>
+
+    <nav id="menu" aria-label="Game">
+      <button type="button" class="card" id="open-cities">Cities</button>
+      <button type="button" class="card" id="open-help">Help</button>
+    </nav>
+
+    <div id="cost" class="card" hidden></div>
+    <p id="fps" class="card" hidden></p>
+    <div id="notices" role="status" aria-live="polite"></div>
+
+    <footer id="tools">
+      <p id="hint"></p>
+      <div class="card" id="toolbar" role="toolbar" aria-label="Building tools"></div>
+    </footer>
+
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <p>Lay out the town: draw roads, then mark land beside them for homes, shops, and industry. Residents arrive in the next stage of the game.</p>
+      <dl>
+        <dt>Build</dt><dd>Pick a tool, then drag on the map. Let go to build, or press <kbd>Esc</kbd> to cancel.</dd>
+        <dt>Pick a tool</dt><dd><kbd>1</kbd> to <kbd>6</kbd></dd>
+        <dt>Undo</dt><dd><kbd>⌘ Z</kbd> or <kbd>Ctrl Z</kbd></dd>
+        <dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, the arrow keys, or hold <kbd>Space</kbd> and drag</dd>
+        <dt>Turn and tilt</dt><dd><kbd>Q</kbd> <kbd>E</kbd> and <kbd>R</kbd> <kbd>F</kbd>, or drag with the right button</dd>
+        <dt>Zoom</dt><dd>Scroll, pinch, or <kbd>+</kbd> <kbd>−</kbd></dd>
+      </dl>
+      <p>The game saves itself after every change.</p>
+      <form method="dialog"><button class="primary">Start building</button></form>
+    </dialog>
+
+    <dialog id="cities" aria-labelledby="cities-title">
+      <form method="dialog" class="close"><button aria-label="Close">Close</button></form>
+      <h2 id="cities-title">Cities</h2>
+      <form id="save-form">
+        <label>Save a copy of this city as <input id="save-name" maxlength="40" autocomplete="off" required /></label>
+        <button class="primary">Save</button>
+      </form>
+      <ul id="save-list"></ul>
+      <h3>Start a new city</h3>
+      <form id="new-form">
+        <label>Name <input id="new-name" maxlength="40" autocomplete="off" required /></label>
+        <label>Map seed <input id="new-seed" maxlength="40" autocomplete="off" required /></label>
+        <button type="button" id="shuffle">Shuffle</button>
+        <button class="primary">Start</button>
+      </form>
+      <p class="quiet">The same seed always makes the same map. Your current city stays in the list. <span id="this-seed"></span></p>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

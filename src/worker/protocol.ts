@@ -21,6 +21,7 @@ export type FromSim =
   /** Some tiles changed. The three lists line up. */
   | { type: 'tiles'; tiles: number[]; terrain: Uint8Array; built: Uint8Array; money: number; undoCount: number }
   | { type: 'refused'; reason: 'blocked' | 'money'; shortBy: number }
-  | { type: 'saves'; saves: SaveInfo[] }
+  /** `openId` is the autosave of the city being played. */
+  | { type: 'saves'; saves: SaveInfo[]; openId: string }
   | { type: 'autosave'; state: 'saving' | 'saved' | 'failed' | 'off' }
   | { type: 'notice'; tone: 'good' | 'bad'; text: string };

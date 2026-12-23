@@ -1,0 +1,22 @@
+/** Finds an element that index.html must contain. */
+export function byId<T extends HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`index.html has no #${id}`);
+  return element as T;
+}
+
+export function dollars(amount: number): string {
+  return `${amount < 0 ? '-' : ''}$${Math.abs(Math.round(amount)).toLocaleString('en-US')}`;
+}
+
+export function count(amount: number, one: string, many = `${one}s`): string {
+  return `${amount.toLocaleString('en-US')} ${amount === 1 ? one : many}`;
+}
+
+export function showNotice(text: string, tone: 'good' | 'bad' = 'good'): void {
+  const notice = document.createElement('p');
+  notice.textContent = text;
+  notice.className = tone;
+  byId('notices').replaceChildren(notice);
+  setTimeout(() => notice.remove(), tone === 'bad' ? 6000 : 2600);
+}

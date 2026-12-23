@@ -21,6 +21,8 @@ export class SimHost {
   /** Where the open city autosaves. */
   private autosaveId = '';
   private changed = false;
+  /** True until old autosaves have been cleared out to make room for a newly opened city. */
+  private needsTidying = false;
   private autosaving: Promise<void> | null = null;
   private lastSavedAt = 0;
 
@@ -116,6 +118,7 @@ export class SimHost {
     this.sim = new CitySim(city);
     this.autosaveId = autosaveId;
     this.cityKey++;
+    this.needsTidying = true;
     this.post({ type: 'city', cityKey: this.cityKey, city: copyCity(city), isNew });
     this.autosave();
   }
@@ -134,7 +137,7 @@ export class SimHost {
   }
 
   private async listSaves(): Promise<void> {
-    this.post({ type: 'saves', saves: this.store ? await this.store.list() : [] });
+    this.post({ type: 'saves', saves: this.store ? await this.store.list() : [], openId: this.autosaveId });
   }
 
   /**
@@ -148,24 +151,32 @@ export class SimHost {
       this.post({ type: 'autosave', state: 'off' });
       return;
     }
-    this.autosaving = this.writeAutosaves(this.store).finally(() => {
-      this.autosaving = null;
-    });
+    this.autosaving = this.writeAutosaves(this.store);
   }
 
   private async writeAutosaves(store: SaveStore): Promise<void> {
     try {
       this.post({ type: 'autosave', state: 'saving' });
-      while (this.changed) {
-        this.changed = false;
-        await store.put(this.record('auto', this.autosaveId, this.sim.city.name));
+      while (this.changed || this.needsTidying) {
+        if (this.changed) {
+          this.changed = false;
+          await store.put(this.record('auto', this.autosaveId, this.sim.city.name));
+        } else {
+          this.needsTidying = false;
+          await this.deleteOldAutosaves(store);
+        }
       }
-      const autosaves = (await store.list()).filter((save) => save.kind === 'auto' && save.id !== this.autosaveId);
-      for (const old of autosaves.slice(SAVES.maxAutosaves - 1)) await store.delete(old.id);
       this.post({ type: 'autosave', state: 'saved' });
     } catch {
       this.post({ type: 'autosave', state: 'failed' });
     }
+    // Cleared in the same step as the last look at `changed`, so an edit cannot slip in between.
+    this.autosaving = null;
+  }
+
+  private async deleteOldAutosaves(store: SaveStore): Promise<void> {
+    const others = (await store.list()).filter((save) => save.kind === 'auto' && save.id !== this.autosaveId);
+    for (const old of others.slice(SAVES.maxAutosaves - 1)) await store.delete(old.id);
   }
 
   private async finishAutosave(): Promise<void> {

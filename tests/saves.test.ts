@@ -88,6 +88,27 @@ describe('autosave', () => {
     expect(saves.filter((s) => s.kind === 'manual')).toHaveLength(1);
   });
 
+  it('saves an edit made while old autosaves are being cleared out', async () => {
+    const store = await SaveStore.open(browser);
+    const realList = store.list.bind(store);
+    let lists = 0;
+    let host: SimHost;
+    // The first list looks for a city to open. The second is the clear-out, and the edit lands in the middle of it.
+    store.list = async () => {
+      const saves = await realList();
+      if (++lists === 2) {
+        void host.receive({ type: 'stroke', cityKey: 1, stroke: stroke('road', 60, 64, 68, 64) });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      return saves;
+    };
+    host = new SimHost(() => {}, () => Promise.resolve(store));
+    await host.receive({ type: 'start', newSeed: 5, stress: false });
+    await host.settled();
+    expect(lists).toBe(2);
+    expect((await openPage()).page.city.money).toBe(50_000 - 9 * 100);
+  });
+
   it('ignores an edit meant for a city that is no longer open', async () => {
     const game = await openPage();
     await game.send({ type: 'new-city', seed: 6, name: 'Second' });
