@@ -134,8 +134,6 @@ Every stage in the plan is built. Two checks still need real people:
 - Stage 4: ask a friend who loses an election to explain why they lost.
 - Stage 8: watch someone who has never played reach 250 people.
 
-Being added now: shadows.
-
 ## Choices the plan left open
 
 All prices are in `src/config/balance.ts`.
@@ -155,6 +153,7 @@ All prices are in `src/config/balance.ts`.
 - Undo history is not saved, so it is empty after a reload.
 - The same city open in two tabs shares one autosave. The last tab to change something wins.
 - Touch controls were tested with real multi-finger touches in Chrome pretending to be a phone and a tablet, not on a real one.
+- Shadows cost about 2 ms a frame. On a device that runs below 45 fps, the game tries turning them off and keeps them off if that helps. People and cars cast none.
 - Weather is only for looks. Street lights are not: cutting the roads budget darkens some, and crime rises.
 - The browser pane inside the Claude app ran at about 33 fps on a busy Mac in Low Power Mode, and did the same with an empty scene. Chrome on the same Mac ran at 60, so judge speed in a normal browser.
 

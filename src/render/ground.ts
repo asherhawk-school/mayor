@@ -88,12 +88,15 @@ export function createGround(city: City): Group {
 
   const group = new Group();
   geometry.setAttribute('glow', new BufferAttribute(new Float32Array(triangles * 3), 1));
-  group.add(new Mesh(geometry, surface({ snow: 0.9 })));
+  const land = new Mesh(geometry, surface({ snow: 0.9 }));
+  land.castShadow = land.receiveShadow = true;
+  group.add(land);
 
   const water = new Mesh(
     new PlaneGeometry(size, size).rotateX(-Math.PI / 2),
     new MeshLambertMaterial({ color: COLORS.water, transparent: true, opacity: 0.82 }),
   );
+  water.receiveShadow = true;
   water.position.set(size / 2, WATER_LEVEL, size / 2);
   group.add(water);
   return group;

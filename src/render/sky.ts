@@ -51,8 +51,12 @@ export class Sky {
   weather: Weather = { rain: 0, snowfall: 0, snow: 0 };
   /** How dark it looks right now, after everything that softens it. */
   night = 0;
+  /** How clear the shadows are, 0 to 1. Clouds and moonlight soften them. */
+  shade = 1;
+  /** Counts up each time the sun has moved enough to notice. */
+  sunStep = 0;
   private readonly scene: Scene;
-  private readonly sun = new DirectionalLight(0xfff3dc, 2.4);
+  readonly sun = new DirectionalLight(0xfff3dc, 2.4);
   private readonly air = new HemisphereLight(0xf4f8ff, 0xa89f86, 1.7);
   private readonly rain = fallingRain();
   private readonly flakes = fallingSnow();
@@ -62,7 +66,7 @@ export class Sky {
 
   constructor(scene: Scene) {
     this.scene = scene;
-    this.group.add(this.sun, this.air, this.rain, this.flakes);
+    this.group.add(this.sun, this.sun.target, this.air, this.rain, this.flakes);
   }
 
   /** `bright` keeps the map easy to read while the player is building or studying a map view. */
@@ -81,6 +85,10 @@ export class Sky {
     const across = (Math.min(20, Math.max(6, hour)) - 13) / 7;
     const low = smooth(Math.abs(across), 0.45, 1) * this.strength * (1 - dark);
     this.sun.position.set(-0.55 + across * 0.5 * this.strength, 1 - low * 0.35, 0.35);
+    // Where the sun stands does not matter to the light, only where it points.
+    this.sun.target.position.set(0, 0, 0);
+    this.sunStep = Math.round((this.sun.position.x + this.sun.position.y) * 40);
+    this.shade = (1 - dark * 0.6) * (1 - gray * 0.6);
     this.sun.color.copy(NOON).lerp(DUSK, low).lerp(MOON, dark);
     this.sun.intensity = 2.4 - dark * 1.75 - gray * 0.75;
     this.air.color.copy(DAY_AIR).lerp(NIGHT_AIR, dark);

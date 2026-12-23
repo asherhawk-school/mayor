@@ -12,6 +12,7 @@ import { CityLayers } from './cityLayers.ts';
 import { Crowd, type Spot } from './crowd.ts';
 import { Overlay } from './overlay.ts';
 import { Preview } from './preview.ts';
+import { Shadows } from './shadows.ts';
 import { Troubles } from './troubles.ts';
 
 /** Owns everything that is drawn in 3D. */
@@ -21,6 +22,7 @@ export class Stage {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   readonly sky: Sky;
+  readonly shadows: Shadows;
   /** How fast the game is going, which decides how strong night looks. */
   speed = 1;
   /** Keeps the map light while the player builds. */
@@ -51,6 +53,7 @@ export class Stage {
     this.scene.fog = new Fog(COLORS.desk, 180, 420);
     this.sky = new Sky(this.scene);
     this.scene.add(this.sky.group);
+    this.shadows = new Shadows(this.renderer, this.sky.sun);
     this.marker.visible = false;
     this.marker.renderOrder = 5;
     this.scene.add(this.marker);
@@ -142,6 +145,7 @@ export class Stage {
     const { places } = this;
     if (places) this.troubles?.update(this.time, (tile) => heightOf(places.kind[tile], places.level[tile]));
     this.sky.update(this.clock, seconds, this.time, this.speed, this.seed, this.rig.view, this.building || this.overlayOn);
+    if (this.layers) this.shadows.update(this.rig, this.layers.size, this.overlayOn ? 0 : this.sky.shade, this.sky.sunStep, this.layers.version, seconds);
     this.layers?.showLampLight(this.sky.night > 0.02 && !this.overlayOn);
     const { x, y, z } = this.rig.position();
     this.camera.position.set(x, y, z);

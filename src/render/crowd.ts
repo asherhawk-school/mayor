@@ -39,6 +39,8 @@ export class Crowd {
     this.size = size;
     this.people = new Instances(personShape(), surface(), CROWD.maxPeople);
     this.cars = new Instances(carShape(), surface(), CROWD.maxCars);
+    // They move every frame, so they are shaded by buildings but cast nothing themselves.
+    this.people.mesh.receiveShadow = this.cars.mesh.receiveShadow = true;
     this.group.add(this.people.mesh, this.cars.mesh);
   }
 

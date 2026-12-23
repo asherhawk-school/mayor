@@ -74,6 +74,23 @@ export const SKY = {
   drops: 2600,
 } as const;
 
+export const SHADOWS = {
+  /** 1 is as dark as shade gets. */
+  strength: 0.85,
+  /** Dots along one side of the shadow picture. More is sharper and uses more graphics memory. */
+  mapSize: { computer: 3072, phone: 2048 },
+  /** Half the width of the ground that has shadows, when zoomed all the way out. */
+  maxReach: 94,
+  /** Each larger area is this many times the last. */
+  step: 1.25,
+  /** How far up the screen shadows are needed, from -1 to 1. */
+  top: 0.75,
+  /** Below this many frames a second, the game tries turning shadows off, and keeps them off if it gets this much faster. */
+  slowFps: 45,
+  worthIt: 1.2,
+  watchSeconds: 4,
+} as const;
+
 /** Sound is off until the player turns it on. */
 export const SOUND = { volume: 0.5 } as const;
 

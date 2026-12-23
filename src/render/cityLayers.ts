@@ -43,6 +43,8 @@ export class CityLayers {
   private readonly piers: Instances;
   private readonly zones: Instances;
   private isFlat = false;
+  /** Counts up whenever something that casts a shadow may have changed. */
+  version = 0;
   private readonly buildings: Buildings;
   private readonly lamps: Instances;
   private readonly lampLight: Instances;
@@ -64,7 +66,13 @@ export class CityLayers {
     this.lamps = new Instances(lampShape(), surface(), tiles);
     this.lampLight = new Instances(new CircleGeometry(1, 14).rotateX(-Math.PI / 2), lampLight(), tiles);
     this.group.add(this.lamps.mesh, this.lampLight.mesh, this.ground, this.trees.mesh, this.roads.mesh, this.roadLines.mesh, this.laneLines.mesh, this.rails.mesh, this.piers.mesh, this.zones.mesh, this.buildings.group);
+    for (const layer of [this.roads, this.roadLines, this.laneLines, this.zones, this.lamps]) layer.mesh.receiveShadow = true;
+    for (const layer of [this.trees, this.rails, this.piers]) layer.mesh.receiveShadow = layer.mesh.castShadow = true;
     this.drawAll();
+  }
+
+  get size(): number {
+    return this.city.size;
   }
 
   /** Light on the street is only drawn when it is dark. */
@@ -77,6 +85,7 @@ export class CityLayers {
     this.buildings.group.scale.y = flat ? 0.06 : 1;
     if (flat === this.isFlat) return;
     this.isFlat = flat;
+    this.version++;
     const { size, built } = this.city;
     for (let tile = 0; tile < built.length; tile++) {
       if (built[tile] === Built.None || built[tile] === Built.Road) continue;
@@ -120,11 +129,13 @@ export class CityLayers {
         }
       }
     }
+    this.version++;
     for (const tile of affected) this.drawTile(tile);
     for (const tile of roads) if (!affected.has(tile)) this.drawRoad(tile);
   }
 
   private drawAll(): void {
+    this.version++;
     for (let tile = 0; tile < this.city.built.length; tile++) this.drawTile(tile);
   }
 

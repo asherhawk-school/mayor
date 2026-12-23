@@ -42,6 +42,7 @@ export class Buildings {
     let layer = this.layers.get(shape);
     if (!layer) {
       layer = new Instances(buildingShape(kind, level), surface({ snow: 0.5 }), this.tiles);
+      layer.mesh.castShadow = layer.mesh.receiveShadow = true;
       this.layers.set(shape, layer);
       this.group.add(layer.mesh);
     }
