@@ -1202,23 +1202,309 @@ kbd {
   }
 }
 
-@media (max-width: 720px) {
-  #toolbar button {
-    min-width: 58px;
-    padding-inline: 5px;
+/* Focused only so that reading starts there. It is not something to press. */
+dialog h2:focus-visible {
+  outline: none;
+}
+
+#hint b {
+  display: none;
+}
+
+.fingers,
+#tilt {
+  display: none;
+}
+
+/* Phones and tablets. */
+@media (pointer: coarse) {
+  html {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+
+  body {
+    position: fixed;
+    inset: 0;
+    overscroll-behavior: none;
+  }
+
+  .keys {
+    display: none;
+  }
+
+  .fingers {
+    display: revert;
+  }
+
+  #tilt {
+    display: block;
+  }
+
+  /* Smaller text here would make an iPhone zoom in on the box. */
+  input,
+  select,
+  #cities input {
+    font-size: 16px;
+  }
+
+  #speeds button,
+  #drawer-close,
+  #legend button,
+  .needs button,
+  .laws header button {
+    min-height: 40px;
+  }
+
+  .slider input {
+    height: 34px;
+  }
+}
+
+/*
+ * Small screens, sideways phones included. The city's numbers and the clock share the top,
+ * and the menu becomes a row above the tools, where thumbs reach.
+ */
+@media (max-width: 1060px), (max-height: 560px) {
+  :root {
+    --gap: 8px;
+    --tools: 62px;
+    --menu: 42px;
+    --bottom: calc(var(--gap) + env(safe-area-inset-bottom));
+  }
+
+  #left {
+    top: calc(var(--gap) + env(safe-area-inset-top));
+    left: calc(var(--gap) + env(safe-area-inset-left));
+  }
+
+  #status {
+    padding: 7px 13px 8px;
+    min-width: 0;
+  }
+
+  #status h1,
+  #autosave:not(.bad) {
+    display: none;
+  }
+
+  #money {
+    font-size: 21px;
+  }
+
+  #population,
+  #feelings {
     font-size: 13px;
+    line-height: 1.35;
+  }
+
+  #clock {
+    top: calc(var(--gap) + env(safe-area-inset-top));
+    right: calc(var(--gap) + env(safe-area-inset-right));
+    left: auto;
+    padding: 7px 8px 8px;
+  }
+
+  #clock p {
+    margin-bottom: 4px;
+    font-size: 14px;
+  }
+
+  #time {
+    min-width: 62px;
+  }
+
+  #speeds button {
+    padding: 3px 10px;
+  }
+
+  #goal {
+    padding: 8px 12px 7px;
+  }
+
+  #goal p {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  #news li:nth-last-child(n + 2) {
+    display: none;
+  }
+
+  #tools {
+    bottom: var(--bottom);
+    inset-inline: calc(var(--gap) + env(safe-area-inset-left)) calc(var(--gap) + env(safe-area-inset-right));
+    /* Leaves room for the menu between the hint and the tools. */
+    gap: calc(var(--menu) + var(--gap) * 2);
+  }
+
+  #hint {
+    font-size: 13px;
+  }
+
+  #hint.idle {
+    display: none;
+  }
+
+  #hint b {
+    display: inline;
+    margin-right: 6px;
+  }
+
+  #toolbar {
+    height: var(--tools);
+    padding: 4px;
+    scrollbar-width: none;
+  }
+
+  #toolbar button {
+    align-content: center;
+    min-width: 58px;
+    padding: 3px 4px;
+    font-size: 13px;
+  }
+
+  #toolbar button:disabled small {
+    display: block;
+    font-size: 11px;
+    line-height: 1;
+  }
+
+  #toolbar button:disabled svg {
+    display: none;
   }
 
   #toolbar small {
     display: none;
   }
 
+  #toolbar svg {
+    width: 23px;
+    height: 23px;
+  }
+
   #menu {
-    flex-direction: column;
+    top: auto;
+    bottom: calc(var(--bottom) + var(--tools) + var(--gap));
+    right: 0;
+    left: 0;
+    justify-content: safe center;
+    gap: 6px;
+    padding: 4px calc(var(--gap) + env(safe-area-inset-right)) 4px calc(var(--gap) + env(safe-area-inset-left));
+    overflow-x: auto;
+    scrollbar-width: none;
+    pointer-events: none;
+  }
+
+  #menu button {
+    flex: none;
+    min-height: 40px;
+    padding: 4px 13px;
+    font-size: 14px;
+    pointer-events: auto;
+  }
+
+  /* Undo stays in sight while the other tools slide past. */
+  #toolbar .undo {
+    position: sticky;
+    right: -4px;
+    margin-left: 0;
+    border-radius: 0 8px 8px 0;
+    background: var(--paper);
+    box-shadow: -8px 0 8px -2px var(--paper);
+  }
+
+  /* Under the clock, clear of the goals on the left and the hint below. */
+  #legend {
+    top: calc(var(--gap) * 2 + 82px + env(safe-area-inset-top));
+    right: calc(var(--gap) + env(safe-area-inset-right));
+    bottom: auto;
+    left: auto;
+    grid-template-columns: auto auto;
+    align-items: center;
+    padding: 6px 12px;
+  }
+
+  #legend div {
+    grid-row: 2;
+  }
+
+  #legend button {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+
+  #notices {
+    top: auto;
+    bottom: calc(var(--bottom) + var(--tools) + var(--menu) + 64px);
+  }
+
+  #drawer {
+    z-index: 2;
+    top: calc(var(--gap) + env(safe-area-inset-top));
+    right: calc(var(--gap) + env(safe-area-inset-right));
+    bottom: var(--bottom);
+    width: min(350px, 60vw);
+    max-height: none;
+  }
+
+  dialog {
+    max-height: calc(100dvh - 24px);
+    padding: 18px 20px;
   }
 }
 
-/* Focused only so that reading starts there. It is not something to press. */
-dialog h2:focus-visible {
-  outline: none;
+/* Phones held upright. Panels slide up from the bottom and leave the map in view. */
+@media (max-width: 640px) {
+  #left {
+    right: var(--gap);
+    width: auto;
+  }
+
+  #status {
+    max-width: calc(100vw - 226px);
+  }
+
+  /* The goals fill the top here, so the key sits above the longest hint. */
+  #legend {
+    top: auto;
+    right: auto;
+    bottom: calc(var(--bottom) + var(--tools) + var(--menu) + var(--gap) * 3 + 62px);
+    left: var(--gap);
+  }
+
+  #notices {
+    bottom: calc(var(--bottom) + var(--tools) + var(--menu) + 160px);
+  }
+
+  #drawer {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 62dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 16px 16px 0 0;
+    border-width: 1px 0 0;
+    box-shadow: 0 -4px 18px rgb(60 50 30 / 22%);
+  }
+
+  dialog {
+    width: calc(100vw - 16px);
+  }
+
+  #help dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  #help dd {
+    margin-bottom: 9px;
+  }
+
+  .results th {
+    white-space: normal;
+  }
 }

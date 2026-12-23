@@ -136,6 +136,7 @@ export class Game {
     byId('open-mood').addEventListener('click', () => this.togglePanel({ kind: 'mood' }));
     byId('legend-close').addEventListener('click', () => this.showOverlay(null));
     byId('open-budget').addEventListener('click', () => this.togglePanel({ kind: 'budget' }));
+    byId('tilt').addEventListener('click', () => this.stage.rig.nextTilt());
     byId('open-cities').addEventListener('click', () => this.openCities());
     byId('open-help').addEventListener('click', () => openAtTop(this.help));
     document.addEventListener('visibilitychange', () => {
@@ -353,7 +354,7 @@ export class Game {
     const point = this.controls.screenPoint();
     const ground = point && this.stage.rig.groundAt(...point);
     if (!ground || !this.city) return;
-    const person = this.stage.personAt(ground.x, ground.z);
+    const person = this.stage.personAt(ground.x, ground.z, this.controls.isTouch);
     if (person !== -1) return this.openPanel({ kind: 'person', id: person });
     const at = this.tileUnderPointer(false);
     if (!at) return;
@@ -508,9 +509,9 @@ export class Game {
       this.previewKey = key;
       const plan = planStroke(city, stroke);
       this.stage.showPreview(hand, plan);
-      if (pointer) this.cost.show(describePlan(city, hand, plan, this.stroke ? to.z * city.size + to.x : undefined), pointer.x, pointer.y);
+      if (pointer) this.cost.show(describePlan(city, hand, plan, this.stroke ? to.z * city.size + to.x : undefined), pointer.x, pointer.y, controls.isTouch);
     } else if (pointer) {
-      this.cost.move(pointer.x, pointer.y);
+      this.cost.move(pointer.x, pointer.y, controls.isTouch);
     }
   }
 

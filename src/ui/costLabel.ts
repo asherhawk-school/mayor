@@ -35,7 +35,8 @@ export function describePlan(city: CityMap, tool: Tool, plan: StrokePlan, dragge
 export class CostLabel {
   private readonly element = byId('cost');
 
-  show(lines: Line[], pointerX: number, pointerY: number): void {
+  /** `isTouch` keeps the words out from under the finger. */
+  show(lines: Line[], pointerX: number, pointerY: number, isTouch = false): void {
     this.element.hidden = lines.length === 0;
     if (lines.length === 0) return;
     this.element.replaceChildren(
@@ -46,15 +47,23 @@ export class CostLabel {
         return part;
       }),
     );
-    this.move(pointerX, pointerY);
+    this.move(pointerX, pointerY, isTouch);
   }
 
-  move(pointerX: number, pointerY: number): void {
+  move(pointerX: number, pointerY: number, isTouch = false): void {
     if (this.element.hidden) return;
     const { offsetWidth, offsetHeight } = this.element;
+    if (isTouch) {
+      const above = pointerY - 44 - offsetHeight;
+      return this.put(Math.min(innerWidth - offsetWidth - 4, pointerX - offsetWidth / 2), above < 4 ? pointerY + 52 : above);
+    }
     // Sits to the lower right of the pointer, and flips to the other side near an edge.
     const x = pointerX + 20 + offsetWidth > innerWidth ? pointerX - 14 - offsetWidth : pointerX + 20;
     const y = pointerY + 18 + offsetHeight > innerHeight ? pointerY - 12 - offsetHeight : pointerY + 18;
+    this.put(x, y);
+  }
+
+  private put(x: number, y: number): void {
     this.element.style.transform = `translate(${Math.max(4, x)}px, ${Math.max(4, y)}px)`;
   }
 

@@ -9,6 +9,8 @@ export const CAMERA = {
   maxPitch: 1.45,
   startPitch: 0.86,
   startYaw: Math.PI / 4,
+  /** Where the Tilt button on touch screens stops: low, normal, and from above. */
+  tilts: [0.6, 0.86, 1.4],
   /** Higher settles faster. */
   smoothing: 14,
   /** Keyboard pan, in view-distances per second. */
@@ -20,6 +22,9 @@ export const CAMERA = {
   zoomPerPixel: 0.0016,
   pinchZoomPerPixel: 0.012,
   keyZoomPerSecond: 1.6,
+  /** A pointer that moves less than this many pixels is a click, not a drag. Fingers are less steady than a mouse. */
+  clickSlop: 5,
+  tapSlop: 12,
 } as const;
 
 export const COLORS = {

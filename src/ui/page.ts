@@ -18,6 +18,16 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props<H
   return Object.assign(document.createElement(tag), props);
 }
 
+/** Phones and tablets. Their pointer is a finger. */
+export function isTouchScreen(): boolean {
+  return matchMedia('(pointer: coarse)').matches;
+}
+
+/** The game's instructions are written for a mouse. This rewords them for a finger. */
+export function forTouch(text: string): string {
+  return text.replace(', or tap Space', '').replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap');
+}
+
 export function dollars(amount: number): string {
   return `${amount < 0 ? '-' : ''}$${Math.abs(Math.round(amount)).toLocaleString('en-US')}`;
 }

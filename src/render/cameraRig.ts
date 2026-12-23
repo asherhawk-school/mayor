@@ -79,6 +79,21 @@ export class CameraRig {
     this.view.z = this.goal.z;
   }
 
+  /** Two fingers at once: zooms, turns, and keeps `grabbed` under the middle of them. Not smoothed either. */
+  pinch(grabbed: GroundPoint, screenX: number, screenY: number, zoom: number, turn: number): void {
+    Object.assign(this.goal, this.view);
+    this.goal.distance *= zoom;
+    this.goal.yaw += turn;
+    this.limit();
+    Object.assign(this.view, this.goal);
+    this.dragTo(grabbed, screenX, screenY);
+  }
+
+  /** Glides to the next steeper view, and from the steepest back to the lowest. */
+  nextTilt(): void {
+    this.goal.pitch = CAMERA.tilts.find((pitch) => pitch > this.goal.pitch + 0.05) ?? CAMERA.tilts[0];
+  }
+
   /** Glides to a spot on the ground. Used to follow someone. */
   lookAt(x: number, z: number, closerThan = Infinity): void {
     this.goal.x = x;

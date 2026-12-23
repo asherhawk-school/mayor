@@ -109,8 +109,8 @@ export class Stage {
   }
 
   /** The traveler under a spot on the ground, or -1. */
-  personAt(x: number, z: number): number {
-    const reach = 0.25 + this.rig.view.distance * 0.012;
+  personAt(x: number, z: number, isTouch = false): number {
+    const reach = (0.25 + this.rig.view.distance * 0.012) * (isTouch ? 1.8 : 1);
     return this.crowd?.nearest(x, z, reach, this.clock, this.rig.view) ?? -1;
   }
 

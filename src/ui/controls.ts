@@ -1,6 +1,7 @@
 import { CAMERA } from '../config/view.ts';
 import type { CameraRig, GroundPoint } from '../render/cameraRig.ts';
 import { Toolbar, type Hand } from './toolbar.ts';
+import { TwoFingers, middleOf, type Spot } from './twoFingers.ts';
 
 export interface ControlEvents {
   pick(hand: Hand): void;
@@ -19,20 +20,25 @@ export interface ControlEvents {
   cancel(): boolean;
 }
 
-type Drag = { kind: 'build' } | { kind: 'pan'; grabbed: GroundPoint; from: { x: number; y: number }; moved: boolean } | { kind: 'turn' };
+type Drag =
+  | { kind: 'build' }
+  | { kind: 'pan'; grabbed: GroundPoint; from: Spot; moved: boolean }
+  | { kind: 'turn' }
+  | { kind: 'pinch'; grabbed: GroundPoint; fingers: TwoFingers };
 
-/** A pointer that moves less than this many pixels is a click, not a drag. */
-const CLICK_SLOP = 5;
-
-/** Turns mouse, trackpad, and keyboard input into camera moves and building. */
+/** Turns mouse, trackpad, touch, and keyboard input into camera moves and building. */
 export class Controls {
   /** Where the pointer is, in pixels, or null when it is off the map. */
-  pointer: { x: number; y: number } | null = null;
+  pointer: Spot | null = null;
+  /** True when the last thing to touch the map was a finger. */
+  isTouch = false;
   private readonly canvas: HTMLCanvasElement;
   private readonly rig: CameraRig;
   private readonly events: ControlEvents;
   private readonly keys = new Set<string>();
   private drag: Drag | null = null;
+  /** Every finger on the map, in the order they came down. */
+  private readonly fingers = new Map<number, Spot>();
   private hand: Hand = null;
   /** When Space went down, or 0 once it has been used to drag the map. */
   private spaceDownAt = 0;
@@ -44,7 +50,10 @@ export class Controls {
     canvas.addEventListener('pointerdown', (event) => this.down(event));
     canvas.addEventListener('pointermove', (event) => this.move(event));
     canvas.addEventListener('pointerup', (event) => this.up(event));
-    canvas.addEventListener('pointercancel', () => this.stop());
+    canvas.addEventListener('pointercancel', (event) => {
+      this.fingers.delete(event.pointerId);
+      this.stop();
+    });
     canvas.addEventListener('pointerleave', () => {
       if (!this.drag) this.pointer = null;
     });
@@ -54,6 +63,7 @@ export class Controls {
     addEventListener('keyup', (event) => this.keyUp(event));
     addEventListener('blur', () => {
       this.keys.clear();
+      this.fingers.clear();
       this.stop();
     });
     this.showCursor();
@@ -98,6 +108,12 @@ export class Controls {
   }
 
   private down(event: PointerEvent): void {
+    this.isTouch = event.pointerType === 'touch';
+    if (this.isTouch) {
+      this.fingers.set(event.pointerId, this.spotOf(event));
+      if (this.fingers.size === 2) return this.startPinch(event);
+      if (this.fingers.size > 2) return;
+    }
     this.track(event);
     // Pressing another button during a drag calls it off.
     if (this.drag) return this.stop();
@@ -118,7 +134,30 @@ export class Controls {
     this.showCursor();
   }
 
+  /** A second finger always means the camera. It also calls off anything the first finger was drawing. */
+  private startPinch(event: PointerEvent): void {
+    this.canvas.setPointerCapture(event.pointerId);
+    this.stop();
+    const [a, b] = this.fingers.values();
+    this.pointer = middleOf(a, b);
+    const grabbed = this.ground();
+    if (grabbed) this.drag = { kind: 'pinch', grabbed, fingers: new TwoFingers(a, b) };
+    this.events.movedCamera();
+  }
+
   private move(event: PointerEvent): void {
+    if (event.pointerType === 'touch') {
+      if (!this.fingers.has(event.pointerId)) return;
+      this.fingers.set(event.pointerId, this.spotOf(event));
+      if (this.drag?.kind === 'pinch') {
+        const [a, b] = this.fingers.values();
+        const { middle, zoom, turn } = this.drag.fingers.move(a, b);
+        this.pointer = middle;
+        return this.rig.pinch(this.drag.grabbed, ...this.screenPoint()!, zoom, turn);
+      }
+      // One finger left over from two does nothing until it is lifted.
+      if (!this.drag) return;
+    }
     const before = this.pointer;
     this.track(event);
     if (!this.drag || !before || !this.pointer) return;
@@ -126,7 +165,7 @@ export class Controls {
       this.rig.turn(-(this.pointer.x - before.x) * CAMERA.dragTurn, (this.pointer.y - before.y) * CAMERA.dragTurn);
     } else if (this.drag.kind === 'pan') {
       const { from } = this.drag;
-      if (!this.drag.moved && Math.hypot(this.pointer.x - from.x, this.pointer.y - from.y) < CLICK_SLOP) return;
+      if (!this.drag.moved && Math.hypot(this.pointer.x - from.x, this.pointer.y - from.y) < (this.isTouch ? CAMERA.tapSlop : CAMERA.clickSlop)) return;
       if (!this.drag.moved) this.events.movedCamera();
       this.drag.moved = true;
       this.rig.dragTo(this.drag.grabbed, ...this.screenPoint()!);
@@ -134,16 +173,40 @@ export class Controls {
   }
 
   private up(event: PointerEvent): void {
+    if (event.pointerType === 'touch') {
+      this.fingers.delete(event.pointerId);
+      if (this.drag?.kind === 'pinch') return this.endPinch();
+      if (!this.drag) return;
+    }
     this.track(event);
     if (this.drag?.kind === 'build') this.events.release();
     if (this.drag?.kind === 'pan' && !this.drag.moved && this.hand === null) this.events.inspect();
     this.drag = null;
+    this.liftOff();
     this.showCursor();
+  }
+
+  /** With nothing in hand, the finger that stays down goes on moving the map. */
+  private endPinch(): void {
+    this.drag = null;
+    const [left] = this.fingers.values();
+    if (this.hand === null && left) {
+      this.pointer = { ...left };
+      const grabbed = this.ground();
+      if (grabbed) this.drag = { kind: 'pan', grabbed, from: { ...left }, moved: true };
+    }
+    this.liftOff();
+  }
+
+  /** A finger that has left the glass is not hovering over anything. */
+  private liftOff(): void {
+    if (this.isTouch && !this.drag) this.pointer = null;
   }
 
   private stop(): void {
     if (this.drag?.kind === 'build') this.events.cancel();
     this.drag = null;
+    this.liftOff();
     this.showCursor();
   }
 
@@ -197,8 +260,12 @@ export class Controls {
   }
 
   private track(event: MouseEvent): void {
+    this.pointer = this.spotOf(event);
+  }
+
+  private spotOf(event: MouseEvent): Spot {
     const box = this.canvas.getBoundingClientRect();
-    this.pointer = { x: event.clientX - box.left, y: event.clientY - box.top };
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
   private ground(): GroundPoint | null {

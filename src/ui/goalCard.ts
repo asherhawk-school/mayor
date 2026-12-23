@@ -1,5 +1,5 @@
 import type { GoalView } from '../sim/goals.ts';
-import { byId, el } from './page.ts';
+import { byId, el, forTouch, isTouchScreen } from './page.ts';
 
 /** One small goal at a time, for learning the game. */
 export class GoalCard {
@@ -28,7 +28,7 @@ export class GoalCard {
     if (key !== this.shown) {
       this.shown = key;
       this.title.textContent = goal.title;
-      this.how.textContent = goal.how;
+      this.how.textContent = isTouchScreen() ? forTouch(goal.how) : goal.how;
       this.count.textContent = `Goal ${goal.number} of ${goal.of}`;
     }
     return before && goal.number > before.number ? before.title : null;

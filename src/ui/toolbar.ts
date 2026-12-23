@@ -1,7 +1,7 @@
 import { BALANCE } from '../config/balance.ts';
 import { COLORS } from '../config/view.ts';
 import { priceOf, unlocksAt, type Tool } from '../sim/stroke.ts';
-import { byId, dollars } from './page.ts';
+import { byId, dollars, el, forTouch, isTouchScreen } from './page.ts';
 
 /** What is in the player's hand. `null` is the empty hand, which moves the map. */
 export type Hand = Tool | null;
@@ -31,7 +31,7 @@ const TOOLS: ToolButton[] = [
     hand: 'road',
     label: 'Road',
     price: `${dollars(build.road)} a tile`,
-    hint: `Drag to draw a road. It can turn one corner. Trees add ${dollars(build.clearTrees)} a tile, and bridges over water cost ${dollars(build.bridge)} a tile.`,
+    hint: `Drag to draw a road. It can turn one corner. Trees add ${dollars(build.clearTrees)} a tile. Bridges cost ${dollars(build.bridge)} a tile.`,
     icon: `<rect x="6" y="2" width="14" height="22" rx="2" fill="${hex(COLORS.road)}" stroke="rgb(255 255 255 / 45%)"/><path d="M13 5v4M13 11.500v4M13 18v4" stroke="${hex(COLORS.roadLine)}" stroke-width="2"/>`,
   },
   {
@@ -113,7 +113,11 @@ export class Toolbar {
 
   show(hand: Hand): void {
     for (const [key, button] of this.buttons) button.setAttribute('aria-pressed', String(key === hand));
-    byId('hint').textContent = TOOLS.find((tool) => tool.hand === hand)!.hint;
+    const { hint, price } = TOOLS.find((tool) => tool.hand === hand)!;
+    const line = byId('hint');
+    // Small screens have no room for prices on the buttons, so the hint shows them there.
+    line.replaceChildren(el('b', { textContent: price }), isTouchScreen() ? forTouch(hint) : hint);
+    line.classList.toggle('idle', hand === null);
   }
 
   /** Marks the tool the tutorial is talking about. */
