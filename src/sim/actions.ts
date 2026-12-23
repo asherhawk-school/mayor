@@ -16,6 +16,7 @@ export type Action =
 export function perform(w: World, action: Action): string | null {
   const { state } = w;
   if (state.over) return 'The game is over.';
+  state.lastActed = w.day;
   switch (action.do) {
     case 'tax':
       if (!Number.isFinite(action.rate)) return 'That is not a tax rate.';

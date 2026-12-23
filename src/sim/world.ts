@@ -2,8 +2,12 @@ import { BALANCE } from '../config/balance.ts';
 import type { City } from './city.ts';
 import { CitySim, type StrokeResult } from './citySim.ts';
 import { clamp, closeDay, countUp, note, type Totals } from './economy.ts';
+import { newRival, politics } from './elections.ts';
 import { growDay } from './growth.ts';
 import { live } from './lives.ts';
+import { Maps } from './maps.ts';
+import { forget, remember } from './memories.ts';
+import { cityMood, feel, judge, type Mood } from './mood.ts';
 import { Households, MAX_PEOPLE, People } from './people.ts';
 import { Places } from './places.ts';
 import { assignHome, findWork, loseWork, meetSomeone, takeWork } from './population.ts';
@@ -31,6 +35,7 @@ export class World {
   readonly households = new Households();
   readonly places: Places;
   readonly roads: Roads;
+  readonly maps: Maps;
   readonly dice: Dice;
   /** Steps of 10 game minutes since the city began. */
   step = 0;
@@ -42,11 +47,13 @@ export class World {
   readonly state: WorldState;
   /** Yesterday's count of the city. */
   totals: Totals | null = null;
+  mood: Mood = { happiness: 0, support: 0, needs: [0, 0, 0, 0, 0, 0], worst: 0 };
+  /** Families that have given up on the city since the page last asked. */
+  left = 0;
   /** Businesses that have shut since the page last asked. */
   closures = 0;
   populationLimit = MAX_PEOPLE - 200;
   onRemove: ((r: number) => void) | null = null;
-  onLaidOff: ((r: number, tile: number) => void) | null = null;
 
   private readonly builder: CitySim;
   private lastEditStep = 0;
@@ -62,6 +69,7 @@ export class World {
     this.roads = new Roads(city);
     this.builder = new CitySim(city);
     this.state = newState(city.money);
+    this.maps = new Maps(this);
   }
 
   get day(): number {
@@ -85,6 +93,8 @@ export class World {
     const { people } = this;
     this.roads.step(STEPS_PER_DAY);
     if (time === 0) this.midnight();
+    else if (time <= Maps.parts) this.maps.refreshPart(time - 1);
+    if (this.state.over) return;
     for (let r = 0; r < people.top; r++) if (people.alive[r] && people.next[r] <= this.step) act(this, r);
     // Once a day per person, spread evenly over the day.
     for (let r = time; r < people.top; r += STEPS_PER_DAY) if (people.alive[r]) this.tend(r);
@@ -92,8 +102,10 @@ export class World {
 
   private midnight(): void {
     this.roads.newDay();
+    this.mood = cityMood(this);
     closeDay(this);
     growDay(this);
+    politics(this);
   }
 
   /** Things a person does about their life once a day. */
@@ -104,13 +116,18 @@ export class World {
     if (people.favoriteShop[r] === -1) favorite(this, r, people.favoriteShop, Built.Shops);
     if (people.work[r] === -1) findWork(this, r);
     if (dice.chance(0.3)) meetSomeone(this, r);
+    feel(this, r);
+    if (people.isAdult(r)) judge(this, r);
   }
 
   /** Rebuilds what is worked out from saved data rather than saved itself. */
   afterLoad(): void {
     this.places.changed();
     this.roads.roadsChanged([]);
+    this.maps.refresh();
     this.totals = countUp(this);
+    this.mood = cityMood(this);
+    this.state.rival ??= newRival(this);
   }
 
   // ---- Building ----
@@ -122,7 +139,10 @@ export class World {
     note(this, 'building', this.city.money - before);
     if (result.ok) {
       this.lastEditStep = this.step;
-      this.knockedDown.push(this.tilesChanged(result.tiles));
+      this.state.lastActed = this.day;
+      const gone = this.tilesChanged(result.tiles);
+      this.knockedDown.push(gone);
+      this.reactToBuilding(result.tiles, gone);
       if (this.knockedDown.length > this.builder.undoCount) this.knockedDown.shift();
     }
     return result;
@@ -135,8 +155,33 @@ export class World {
     note(this, 'building', this.city.money - before);
     if (!tiles) return null;
     this.tilesChanged(tiles);
-    for (const building of this.knockedDown.pop() ?? []) this.restore(building);
+    for (const tile of tiles) for (const kind of ['newPark', 'newStation'] as const) forget(this, kind, tile);
+    for (const building of this.knockedDown.pop() ?? []) {
+      this.restore(building);
+      forget(this, 'lostHome', building.tile);
+    }
     return tiles;
+  }
+
+  /** People near a new park or station are glad. People whose home was torn down are not. */
+  private reactToBuilding(tiles: number[], gone: Demolished[]): void {
+    const { people, households, city } = this;
+    const { opinion } = BALANCE;
+    for (const { tile, households: families } of gone) {
+      for (const h of families) for (let i = 0; i < households.size[h]; i++) remember(this, households.member(h, i), 'lostHome', opinion.homeTornDown, tile);
+    }
+    for (const tile of tiles) {
+      const kind = city.built[tile];
+      if (!isService(kind)) continue;
+      const isPark = kind === Built.Park;
+      for (let r = 0; r < people.top; r++) {
+        if (!people.alive[r]) continue;
+        const home = households.home[people.household[r]];
+        if (home === -1 || this.distance(home, tile) > opinion.newPlaceReach) continue;
+        // Dragging out a big park is one happy event, not twenty.
+        remember(this, r, isPark ? 'newPark' : 'newStation', isPark ? opinion.newPark / tiles.length : opinion.newStation, isPark ? tiles[0] : tile);
+      }
+    }
   }
 
   /** Undo works for one game day. After that people have settled in around the change. */
@@ -210,7 +255,51 @@ export class World {
   /** How much families elsewhere want to move here, 0 to about 1. */
   appeal(totals: Totals): number {
     const jobs = totals.openJobs / Math.max(4, (totals.workers + totals.jobless) * 0.04);
-    return clamp(jobs, 0.08, 1) * clamp(1.4 - totals.unemployment * 5, 0.1, 1);
+    const mood = clamp((this.mood.happiness - BALANCE.growth.leaveBelow) / 26, 0.02, 1.3);
+    return clamp(jobs, 0.08, 1) * clamp(1.4 - totals.unemployment * 5, 0.1, 1) * mood;
+  }
+
+  /** 0 for a village that expects little, 1 for a town that expects everything. */
+  get cityPhase(): number {
+    const { villageSize, townSize } = BALANCE.mood;
+    return clamp((this.people.count - villageSize) / (townSize - villageSize), 0, 1);
+  }
+
+  // These stay neutral until laws change them.
+
+  /** How bad repairs are at this home, 0 to 1. */
+  repairs(_home: number): number {
+    return 0;
+  }
+
+  /** How much parking fees bother this person, 0 to 1. */
+  parkingBother(_r: number): number {
+    return 0;
+  }
+
+  /** How much this person misses going out at night, 0 to 1. */
+  quietNights(_r: number): number {
+    return 0;
+  }
+
+  /** How much night patrols bother this person, 0 to 1. */
+  patrolBother(_r: number): number {
+    return 0;
+  }
+
+  /** Smoke from this factory compared with normal. */
+  smokeFrom(_factory: number): number {
+    return 1;
+  }
+
+  /** How loud this shop is at night. */
+  shopNoise(_shop: number): number {
+    return 1;
+  }
+
+  /** Crime here compared with what conditions would lead to. */
+  crimeRate(_area: number): number {
+    return 1;
   }
 
   /** Rent for this building compared with the city's usual rent. */

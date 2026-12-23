@@ -1,5 +1,7 @@
 import { BALANCE } from '../config/balance.ts';
 import { createCity } from './city.ts';
+import { newRival } from './elections.ts';
+import { startFeeling } from './mood.ts';
 import { findWork, meetSomeone, settle } from './population.ts';
 import { Built, Terrain, canBuildOn } from './tiles.ts';
 import { World } from './world.ts';
@@ -96,7 +98,9 @@ function openTown(w: World, population: number, level: number, fullStaff: boolea
     w.construct(tile, kind <= Built.Industry ? level : 1);
     if (fullStaff && kind <= Built.Industry) places.jobs[tile] = places.maxJobs(tile);
   }
+  w.maps.refresh();
   const homes = places.of(Built.Homes);
+  for (const home of homes) places.rent[home] = w.state.rentLevel * w.quality(home);
   for (let round = 0; people.count < population && round < BALANCE.buildings.homeUnits[level - 1]; round++) {
     for (const home of homes) {
       if (people.count >= population) break;
@@ -107,4 +111,9 @@ function openTown(w: World, population: number, level: number, fullStaff: boolea
     findWork(w, r);
     for (let i = 0; i < 3; i++) meetSomeone(w, r);
   }
+  w.maps.refresh();
+  for (let r = 0; r < people.top; r++) if (people.alive[r]) startFeeling(w, r);
+  w.afterLoad();
+  w.state.rival = newRival(w);
+  w.state.peak = people.count;
 }

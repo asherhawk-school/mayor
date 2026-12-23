@@ -1,6 +1,7 @@
 import { BALANCE } from '../config/balance.ts';
 import { wageAt } from './economy.ts';
 import { FIRST_NAMES, LAST_NAMES } from './names.ts';
+import { startFeeling } from './mood.ts';
 import { Doing, FRIENDS } from './people.ts';
 import { homeOf, planShifts } from './routine.ts';
 import { Built } from './tiles.ts';
@@ -56,6 +57,7 @@ export function addPerson(w: World, h: number, age: number, lastName: number): n
   people.next[r] = w.step + 1 + dice.below(4);
   people.lastSlept[r] = w.step;
   planShifts(w, r);
+  startFeeling(w, r);
   return r;
 }
 

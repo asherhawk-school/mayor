@@ -1,16 +1,17 @@
 import type { Action } from '../sim/actions.ts';
 import type { City } from '../sim/city.ts';
 import type { PersonDetail, PlaceDetail } from '../sim/describe.ts';
-import type { BudgetReport } from '../sim/reports.ts';
+import type { ElectionResult } from '../sim/elections.ts';
+import type { BudgetReport, MoodReport, OverlayKind } from '../sim/reports.ts';
 import type { SaveInfo } from '../sim/save.ts';
 import type { WorldState } from '../sim/state.ts';
 import type { Stroke } from '../sim/stroke.ts';
 import type { TripBatch } from '../sim/trips.ts';
 
 /** What the side panel is showing. The simulation keeps sending fresh details while it is open. */
-export type PanelRequest = { kind: 'person'; id: number } | { kind: 'place'; tile: number } | { kind: 'budget' };
+export type PanelRequest = { kind: 'person'; id: number } | { kind: 'place'; tile: number } | { kind: 'budget' } | { kind: 'mood' };
 
-export type PanelData = { kind: 'person'; person: PersonDetail } | { kind: 'place'; place: PlaceDetail } | { kind: 'budget'; budget: BudgetReport };
+export type PanelData = { kind: 'person'; person: PersonDetail } | { kind: 'place'; place: PlaceDetail } | { kind: 'budget'; budget: BudgetReport } | { kind: 'mood'; mood: MoodReport };
 
 /** Messages from the page to the simulation. */
 export type ToSim =
@@ -22,6 +23,8 @@ export type ToSim =
   | { type: 'undo'; cityKey: number }
   | { type: 'act'; cityKey: number; action: Action }
   | { type: 'panel'; panel: PanelRequest | null }
+  /** Which map view to keep sending, or null for none. */
+  | { type: 'overlay'; kind: OverlayKind | null }
   | { type: 'save'; name: string }
   | { type: 'save-now' }
   | { type: 'list-saves' }
@@ -48,6 +51,9 @@ export type FromSim =
       /** The most people the city has ever had, which decides what is unlocked. */
       peak: number;
       over: WorldState['over'];
+      happiness: number;
+      /** The latest poll, or null before the first. */
+      poll: number | null;
       undoCount: number;
       trips: TripBatch | null;
       places: PlaceChanges | null;
@@ -56,6 +62,10 @@ export type FromSim =
   | { type: 'tiles'; tiles: number[]; terrain: Uint8Array; built: Uint8Array }
   | { type: 'refused'; reason: 'blocked' | 'money' | 'locked'; shortBy: number }
   | { type: 'panel'; data: PanelData }
+  | { type: 'overlay'; kind: OverlayKind; values: Uint8Array }
+  | { type: 'election'; result: ElectionResult }
+  /** The city reached the size that wins the game. */
+  | { type: 'goal' }
   /** What the panel was showing no longer exists. */
   | { type: 'panel-gone'; text: string }
   /** `openId` is the autosave of the city being played. */

@@ -9,6 +9,7 @@ The full plan is in [mayor-plan.md](mayor-plan.md).
 | `npm install` | First time only |
 | `npm run dev` | Play at http://localhost:5173 |
 | `npm test` | All tests |
+| `npm run bots -- 20` | Simple mayors play 20 cities each, to check the balance |
 | `npm run headless -- 42 5000` | Build a city with no graphics: seed 42, 5,000 random edits |
 | `npm run build` | Type-check and make a release in `dist/` |
 
@@ -50,9 +51,21 @@ Open http://localhost:5173/?stress for the speed test: every tile that can be bu
 | Every dollar adds up in an automatic test | Pass. `tests/money.test.ts` checks every day of three random games. |
 | You can go broke | Pass, from a one-time loss and from daily bills alone. |
 
+### Stage 4: Happiness
+- [x] Six needs, opinions of the mayor, and up to 12 memories each
+- [x] The why panel, with the exact stored numbers
+- [x] A map view for each need, and one for support
+- [x] Families move in when the city is good and leave when it is bad
+- [x] Polls every week and an election every four years, with results by neighborhood
+
+| Done when | Result |
+|---|---|
+| The why panel adds up to the real score for every resident | Pass. `tests/mood.test.ts` checks everyone in a town of 600, to a tenth of a point. |
+| A friend can explain why they lost an election | Partly checked. The results screen lists the biggest real reasons, and a test proves they match what went wrong. No real friend has tried it yet. |
+
 ## Next
 
-Stage 4: Happiness.
+Stage 5: Mayor powers.
 
 ## Choices the plan left open
 

@@ -7,7 +7,10 @@ import type { PersonDetail } from './sim/describe.ts';
 import { planStroke, type Stroke, type TilePoint } from './sim/stroke.ts';
 import { BudgetPanel } from './ui/budgetPanel.ts';
 import { CitiesDialog, randomSeed } from './ui/citiesDialog.ts';
-import { showEnding } from './ui/ending.ts';
+import type { OverlayKind } from './sim/reports.ts';
+import { NEED_NAMES } from './sim/factors.ts';
+import { showBankruptcy, showElection, showGoalReached } from './ui/ending.ts';
+import { MoodPanel } from './ui/moodPanel.ts';
 import { ClockPanel } from './ui/clockPanel.ts';
 import { Controls } from './ui/controls.ts';
 import { CostLabel, describePlan } from './ui/costLabel.ts';
@@ -50,6 +53,10 @@ export class Game {
   private readonly clock: ClockPanel;
   private readonly drawer = new Drawer();
   private readonly budget = new BudgetPanel((action) => this.act(action));
+  private readonly mood = new MoodPanel((kind) => this.showOverlay(this.chosenOverlay === kind ? null : kind));
+  /** The map view the player picked, and the one on screen. They differ while a tool shows its own. */
+  private chosenOverlay: OverlayKind | null = null;
+  private overlay: OverlayKind | null = null;
   private readonly cost = new CostLabel();
   private over: string | null = null;
   private readonly cities: CitiesDialog;
@@ -96,6 +103,8 @@ export class Game {
       this.following = false;
       this.send({ type: 'panel', panel: null });
     };
+    byId('open-mood').addEventListener('click', () => this.togglePanel({ kind: 'mood' }));
+    byId('legend-close').addEventListener('click', () => this.showOverlay(null));
     byId('open-budget').addEventListener('click', () => this.togglePanel({ kind: 'budget' }));
     byId('open-cities').addEventListener('click', () => this.openCities());
     byId('open-help').addEventListener('click', () => this.help.showModal());
@@ -130,8 +139,12 @@ export class Game {
         if (message.places) this.stage.refreshTiles(this.takePlaces(message.places));
         this.toolbar.setUndoCount(message.undoCount);
         this.toolbar.setPeak(message.peak);
-        if (message.over && !this.over) this.end(message.over);
+        if (message.over === 'broke' && !this.over) {
+          this.stopTime();
+          showBankruptcy(this.city!.name, this.endingActions);
+        }
         this.over = message.over;
+        byId('feelings').textContent = `Happiness ${Math.round(message.happiness)}${message.poll === null ? '' : `, poll ${Math.round(message.poll * 100)}%`}`;
         byId('money').textContent = dollars(message.money);
         byId('population').textContent = count(message.population, 'person', 'people');
         return;
@@ -156,6 +169,15 @@ export class Game {
         );
       case 'panel':
         return this.showPanel(message.data);
+      case 'overlay':
+        if (message.kind === this.overlay) this.stage.showOverlay(message.values);
+        return;
+      case 'election':
+        this.stopTime();
+        return showElection(message.result, this.endingActions);
+      case 'goal':
+        this.stopTime();
+        return showGoalReached(this.city!.name);
       case 'panel-gone':
         this.drawer.close();
         return showNotice(message.text);
@@ -179,6 +201,8 @@ export class Game {
     this.city = city;
     this.cityKey = cityKey;
     this.over = null;
+    this.chosenOverlay = this.overlay = null;
+    byId('legend').hidden = true;
     this.step = this.stage.clock = step;
     this.places = { kind: new Uint8Array(city.built.length), level: new Uint8Array(city.built.length) };
     this.takePlaces(places);
@@ -219,10 +243,29 @@ export class Game {
     this.send({ type: 'act', cityKey: this.cityKey, action });
   }
 
-  private end(reason: 'broke'): void {
+  private readonly endingActions = { newCity: () => this.openCities() };
+
+  /** Pauses for something the player should read. */
+  private stopTime(): void {
     this.clock.choose(0);
-    this.drawer.close();
-    showEnding(reason, this.city!.name, { newCity: () => this.openCities() });
+    this.cancel();
+  }
+
+  private showOverlay(kind: OverlayKind | null): void {
+    this.chosenOverlay = kind;
+    this.updateOverlay();
+  }
+
+  /** Station tools show where help is missing, and the park tool shows where fun is, unless the player picked a view. */
+  private updateOverlay(): void {
+    const forTool = this.hand === 'park' ? 'fun' : this.hand === 'fire' || this.hand === 'police' || this.hand === 'clinic' ? 'safety' : null;
+    const kind = this.chosenOverlay ?? forTool;
+    if (kind === this.overlay) return;
+    this.overlay = kind;
+    this.send({ type: 'overlay', kind });
+    if (!kind) this.stage.showOverlay(null);
+    byId('legend').hidden = kind === null;
+    if (kind) byId('legend-title').textContent = kind === 'support' ? 'Support for you' : NEED_NAMES[kind];
   }
 
   private showPanel(data: PanelData): void {
@@ -232,6 +275,10 @@ export class Game {
       if (this.panel.kind !== 'person' || this.panel.id !== data.person.id) return;
       this.selected = data.person;
       this.drawer.show(`person-${data.person.id}`, data.person.name, personContent(data.person, this.personActions));
+    } else if (data.kind === 'mood') {
+      this.selected = null;
+      this.mood.update(data.mood, this.chosenOverlay);
+      this.drawer.show('mood', 'Mood', [this.mood.element]);
     } else if (data.kind === 'budget') {
       this.selected = null;
       this.budget.update(data.budget);
@@ -277,6 +324,7 @@ export class Game {
     this.controls.setHand(hand);
     this.toolbar.show(hand);
     this.stage.showGrid(hand !== null);
+    this.updateOverlay();
   }
 
   private undo(): void {

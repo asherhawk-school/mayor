@@ -83,7 +83,7 @@ export const BALANCE = {
     busStop: 40,
     /** Water, trash, and city staff. Cost per person, plus more per person as the city grows. */
     adminPerPerson: 2.6,
-    adminGrowth: 0.6,
+    adminGrowth: 0.8,
   },
 
   money: {
@@ -156,6 +156,9 @@ export const BALANCE = {
     /** Days a building must stand before it can be replaced by a bigger one. */
     upgradeAge: 8,
     /** Days a family puts up with having no home, or no money, before leaving. */
+    /** Below this happiness, families start to leave. Nobody moves to a city this unhappy. */
+    leaveBelow: 42,
+    leaveChance: 0.05,
     homelessDays: 4,
     brokeDays: 6,
     noJobDays: 12,
@@ -188,6 +191,81 @@ export const BALANCE = {
     commute: 15,
     fun: 15,
     air: 10,
+  },
+
+  /** What counts as good and bad for each need. The points come from `src/sim/factors.ts`. */
+  mood: {
+    /** Share of the gap closed each day, so one bad day does not ruin anyone. */
+    speed: 0.25,
+    fairRent: 0.25,
+    pointsPerRentShare: 52,
+    /** Daily pay that is fine, and pay that is as bad as it gets. */
+    fairPay: 100,
+    poorPay: 55,
+    fairTax: 0.05,
+    /** A village of this many people expects no stations. A town of the second size expects them all. */
+    villageSize: 180,
+    townSize: 420,
+    goodMinutes: 12,
+    slowMinutes: 18,
+    noHelpMinutes: 60,
+    minutesPerRoadTile: 1.1,
+    peoplePerStation: 1_300,
+    /** Minutes to work. */
+    shortTrip: 30,
+    longTrip: 90,
+    badJam: 18,
+    /** Tiles from home. */
+    nearPark: 6,
+    farPark: 16,
+    nearShop: 9,
+    farShop: 22,
+    smokeReach: 7,
+    smokePerLevel: 0.34,
+    badSmoke: 1.6,
+    /** Cars passing at the busiest time. */
+    quietRoad: 8,
+    busyRoad: 40,
+    baseCrime: 0.08,
+    crimeFromJobless: 1.6,
+    crimeWithoutPolice: 0.5,
+    crimeSpeed: 0.2,
+  },
+
+  /** What people think of the mayor, 0 to 100. */
+  opinion: {
+    start: 50,
+    /** Share of the gap to their happiness closed each day. */
+    drift: 0.08,
+    friendPull: 0.04,
+    forgetBelow: 0.4,
+    /** Days the biggest problem can go on with the mayor doing nothing at all. */
+    patience: 6,
+    ignored: -10,
+    afterWin: 3,
+    homeTornDown: -18,
+    laidOff: -4,
+    newPark: 4,
+    newStation: 5,
+    /** Reach of those good memories, in tiles. */
+    newPlaceReach: 10,
+    /** For each point of tax. */
+    taxPoint: -1.6,
+    taxCutPoint: 0.9,
+  },
+
+  elections: {
+    /** The opinion a mayor needs for an even chance at someone's vote. */
+    rivalAppeal: 64,
+    /** Some rivals are up to this much better or worse than that. */
+    rivalSpread: 7,
+    /** Extra pull of a rival who talks about what is bothering you, per point lost. */
+    campaignPull: 0.5,
+    /** Smaller means people vote more predictably. */
+    certainty: 7,
+    pollEvery: 7,
+    pollSize: 400,
+    campaignDays: 24,
   },
 
   growthSteps: [50, 250, 1_000, 2_500, 5_000],

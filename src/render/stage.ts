@@ -7,6 +7,7 @@ import type { PlaceView } from './buildings.ts';
 import { CameraRig } from './cameraRig.ts';
 import { CityLayers } from './cityLayers.ts';
 import { Crowd, type Spot } from './crowd.ts';
+import { Overlay } from './overlay.ts';
 import { Preview } from './preview.ts';
 
 /** Owns everything that is drawn in 3D. */
@@ -19,6 +20,7 @@ export class Stage {
   private layers: CityLayers | null = null;
   private preview: Preview | null = null;
   private crowd: Crowd | null = null;
+  private overlay: Overlay | null = null;
   private readonly marker = new Mesh(
     new ConeGeometry(0.16, 0.34, 4).rotateX(Math.PI),
     new MeshBasicMaterial({ color: 0xe8452f, depthTest: false }),
@@ -50,14 +52,22 @@ export class Stage {
       this.layers = new CityLayers(city, places);
       this.preview = new Preview(city.size);
       this.crowd = new Crowd(city.size);
-      this.scene.add(this.layers.group, this.preview.group, this.crowd.group);
+      this.overlay = new Overlay(city.size);
+      this.scene.add(this.layers.group, this.preview.group, this.crowd.group, this.overlay.mesh);
     }
     this.crowd!.clear();
+    this.showOverlay(null);
     this.rig.reset(city.size);
   }
 
   refreshTiles(tiles: number[]): void {
     this.layers?.refresh(tiles);
+  }
+
+  /** Colors the ground by trouble and presses the buildings flat so it can be seen. */
+  showOverlay(values: Uint8Array | null): void {
+    this.overlay?.show(values);
+    this.layers?.flatten(values !== null);
   }
 
   addTrips(batch: TripBatch): void {

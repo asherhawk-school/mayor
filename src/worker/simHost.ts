@@ -3,7 +3,7 @@ import { perform } from '../sim/actions.ts';
 import { SAVES } from '../config/view.ts';
 import { copyCity, createCity } from '../sim/city.ts';
 import { describePerson, describePlace } from '../sim/describe.ts';
-import { budgetReport } from '../sim/reports.ts';
+import { budgetReport, moodReport, overlay, type OverlayKind } from '../sim/reports.ts';
 import { makeSave, readSave, type SaveInfo, type SaveRecord } from '../sim/save.ts';
 import { fillCity } from '../sim/stress.ts';
 import { foundTown, layOutTown } from '../sim/town.ts';
@@ -31,6 +31,11 @@ export class SimHost {
   private owed = 0;
   private panel: PanelRequest | null = null;
   private sincePanel = 0;
+  private overlay: OverlayKind | null = null;
+  private sinceOverlay = 0;
+  /** Elections already shown to the player. */
+  private electionsShown = 0;
+  private goalShown = false;
   private sinceSave = 0;
 
   /** Where the open city autosaves. */
@@ -72,11 +77,16 @@ export class SimHost {
       const steps = Math.floor(this.owed);
       this.owed -= steps;
       for (let i = 0; i < steps; i++) this.world.advance();
-      if (steps > 0) this.tick();
+      if (steps > 0) {
+        this.tick();
+        this.announce();
+      }
       this.sinceSave += seconds;
       if (this.sinceSave >= SAVES.autosaveSeconds) this.autosave();
     }
     if (this.sincePanel >= 0.25) this.sendPanel();
+    this.sinceOverlay += seconds;
+    if (this.sinceOverlay >= 1) this.sendOverlay();
   }
 
   private async handle(message: ToSim): Promise<void> {
@@ -115,6 +125,9 @@ export class SimHost {
       case 'panel':
         this.panel = message.panel;
         return this.sendPanel();
+      case 'overlay':
+        this.overlay = message.kind;
+        return this.sendOverlay();
       case 'save': {
         const name = message.name.trim() || this.world.city.name;
         await this.storeOrThrow().put(this.record('manual', newId('manual'), name));
@@ -176,6 +189,9 @@ export class SimHost {
     this.needsTidying = true;
     this.owed = 0;
     this.panel = null;
+    this.overlay = null;
+    this.electionsShown = world.state.elections.length;
+    this.goalShown = world.state.reachedGoal;
     world.changedPlaces.clear();
     const all = [...world.places.level.keys()].filter((tile) => world.places.level[tile] > 0);
     this.post({ type: 'city', cityKey: this.cityKey, city: copyCity(world.city), places: this.placeChanges(all), step: world.step, isNew });
@@ -206,10 +222,25 @@ export class SimHost {
       population: world.people.count,
       peak: world.state.peak,
       over: world.state.over,
+      happiness: world.mood.happiness,
+      poll: world.state.polls.at(-1)?.share ?? null,
       undoCount: world.undoCount,
       trips: world.trips?.take() ?? null,
       places: changed.length > 0 ? this.placeChanges(changed) : null,
     });
+  }
+
+  /** Election results and milestones, each told once. */
+  private announce(): void {
+    const { elections, reachedGoal } = this.world.state;
+    while (this.electionsShown < elections.length) this.post({ type: 'election', result: elections[this.electionsShown++] });
+    if (reachedGoal && !this.goalShown) this.post({ type: 'goal' });
+    this.goalShown = reachedGoal;
+  }
+
+  private sendOverlay(): void {
+    this.sinceOverlay = 0;
+    if (this.overlay) this.post({ type: 'overlay', kind: this.overlay, values: overlay(this.world, this.overlay) });
   }
 
   private placeChanges(tiles: number[]): PlaceChanges {
@@ -226,6 +257,7 @@ export class SimHost {
     const { panel, world } = this;
     if (!panel) return;
     if (panel.kind === 'budget') return this.post({ type: 'panel', data: { kind: 'budget', budget: budgetReport(world) } });
+    if (panel.kind === 'mood') return this.post({ type: 'panel', data: { kind: 'mood', mood: moodReport(world) } });
     if (panel.kind === 'person') {
       if (world.people.alive[panel.id]) return this.post({ type: 'panel', data: { kind: 'person', person: describePerson(world, panel.id) } });
       this.panel = null;

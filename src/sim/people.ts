@@ -1,10 +1,12 @@
 import { BALANCE } from '../config/balance.ts';
+import { FACTOR_COUNT } from './factors.ts';
 import { FIRST_NAMES, LAST_NAMES } from './names.ts';
 
 export const MAX_PEOPLE = 8192;
 export const MAX_HOUSEHOLDS = 4096;
 export const MAX_HOUSEHOLD = 5;
 export const FRIENDS = BALANCE.residents.maxFriends;
+export const MAX_MEMORIES = BALANCE.residents.maxMemories;
 
 export const Doing = { Asleep: 0, Home: 1, Travel: 2, Work: 3, School: 4, Shop: 5, Park: 6, Visit: 7 } as const;
 export const By = { Foot: 0, Car: 1, Bus: 2 } as const;
@@ -52,6 +54,19 @@ export class People {
   /** Minutes the last trip to work or school took, and how many of them were traffic. */
   readonly commute = new Float32Array(MAX_PEOPLE);
   readonly jam = new Float32Array(MAX_PEOPLE);
+
+  /** 0 to 100. Always 100 minus this person's row of `factors`. */
+  readonly happiness = new Float32Array(MAX_PEOPLE);
+  /** Points lost to each factor, one row per person. */
+  readonly factors = new Float32Array(MAX_PEOPLE * FACTOR_COUNT);
+  /** What they think of the mayor before memories, and with them. */
+  readonly opinion = new Float32Array(MAX_PEOPLE);
+  readonly support = new Float32Array(MAX_PEOPLE);
+  /** Up to 12 memories each. Kind 0 is an empty spot. */
+  readonly memoryKind = new Uint8Array(MAX_PEOPLE * MAX_MEMORIES);
+  readonly memoryValue = new Float32Array(MAX_PEOPLE * MAX_MEMORIES);
+  readonly memoryDay = new Int32Array(MAX_PEOPLE * MAX_MEMORIES);
+  readonly memoryAbout = new Int32Array(MAX_PEOPLE * MAX_MEMORIES);
 
   private free: number[] = [];
 

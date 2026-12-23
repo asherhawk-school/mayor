@@ -53,6 +53,12 @@ export class CityLayers {
   }
 
   /** Switches to a different city of the same size. */
+  flatten(flat: boolean): void {
+    this.buildings.group.scale.y = flat ? 0.06 : 1;
+    // Zone colors would be mistaken for the colors of the map view.
+    this.zones.mesh.visible = !flat;
+  }
+
   show(city: City, places: PlaceView): void {
     this.group.remove(this.ground);
     this.ground.traverse((part) => {

@@ -486,6 +486,10 @@ button.link:hover:not(:disabled) {
   margin: 0;
 }
 
+.about + .chart {
+  margin-top: 14px;
+}
+
 .chart figcaption {
   display: flex;
   flex-wrap: wrap;
@@ -557,6 +561,151 @@ button.link:hover:not(:disabled) {
 .chart .dot {
   stroke: var(--paper);
   stroke-width: 2;
+}
+
+#feelings {
+  font-size: 14px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+#legend {
+  position: fixed;
+  left: 16px;
+  bottom: 172px;
+  display: grid;
+  gap: 7px;
+  padding: 10px 14px;
+}
+
+#legend div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+#legend i {
+  width: 92px;
+  height: 10px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: linear-gradient(90deg, #f7ecd0, #efb277, #d4663c, #8f1f1c);
+}
+
+#legend button {
+  padding: 3px 10px;
+  font-size: 14px;
+}
+
+.meter {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: #e3dcc9;
+  overflow: hidden;
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: #0c7a5c;
+}
+
+.needs > div {
+  display: grid;
+  grid-template-columns: 108px 1fr 62px auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.needs b {
+  font-weight: 500;
+}
+
+.needs .number {
+  text-align: right;
+  font-size: 13px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.needs button {
+  padding: 2px 9px;
+  font-size: 13px;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.complaints {
+  display: grid;
+  gap: 7px;
+  list-style: none;
+}
+
+.why {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.why th {
+  padding: 2px 10px 2px 0;
+  text-align: left;
+  font-weight: 500;
+}
+
+.why td {
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.why small {
+  color: var(--ink-soft);
+}
+
+.why .group th,
+.why .group td {
+  padding-top: 8px;
+  font-weight: 700;
+}
+
+.reasons {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+.results {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.results th {
+  text-align: left;
+  font-weight: 500;
+  padding: 3px 12px 3px 0;
+  white-space: nowrap;
+}
+
+.results td:nth-child(2) {
+  width: 100%;
+}
+
+.results td:last-child {
+  padding-left: 12px;
+  text-align: right;
+  white-space: nowrap;
 }
 
 #ending-body {

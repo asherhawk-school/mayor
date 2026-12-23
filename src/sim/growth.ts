@@ -1,6 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import { clamp, orders, type Totals } from './economy.ts';
-import { leaveHome, removeHousehold, settle } from './population.ts';
+import { removeHousehold, settle } from './population.ts';
 import { Built } from './tiles.ts';
 import type { World } from './world.ts';
 
@@ -128,12 +128,19 @@ function moveOut(w: World): void {
       else if (people.isWorkingAge(r)) jobless++;
     }
     households.joblessDays[h] = jobless > 0 && earning === 0 ? Math.min(200, households.joblessDays[h] + 1) : 0;
+    let happiness = 0;
+    for (let i = 0; i < households.size[h]; i++) happiness += people.happiness[households.member(h, i)] / households.size[h];
+    if (happiness < growth.leaveBelow && w.dice.chance(growth.leaveChance * (1 + (growth.leaveBelow - happiness) / 8))) {
+      w.left++;
+      removeHousehold(w, h);
+      continue;
+    }
     const fedUp =
       households.homelessDays[h] >= growth.homelessDays ||
       households.brokeDays[h] >= growth.brokeDays ||
       households.joblessDays[h] >= growth.noJobDays;
     if (fedUp && w.dice.chance(0.35)) {
-      leaveHome(w, h);
+      w.left++;
       removeHousehold(w, h);
     }
   }

@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance.ts';
+import type { ElectionResult, Poll, Rival } from './elections.ts';
 
 /** Every kind of money that goes in or out of the city's account. Each dollar belongs to exactly one. */
 export const LINES = {
@@ -39,6 +40,8 @@ export interface DayRecord {
   wage: number;
   /** Share of homes that are empty. */
   vacancy: number;
+  happiness: number;
+  support: number;
 }
 
 export interface Finances {
@@ -62,7 +65,18 @@ export interface WorldState {
   /** The most people the city has ever had. Decides what is unlocked. */
   peak: number;
   /** Why the game ended, or null while it is going. */
-  over: 'broke' | null;
+  over: 'broke' | 'voted out' | null;
+  /** True once the city has reached the goal. The game goes on after that. */
+  reachedGoal: boolean;
+  /** The day the mayor last did anything at all. */
+  lastActed: number;
+  /** Yesterday's taxes, to notice changes. */
+  lastTaxes: number;
+  rival: Rival | null;
+  polls: Poll[];
+  elections: ElectionResult[];
+  /** The city's biggest complaint, how long it has been the biggest, and when people last grumbled that nothing was done. */
+  problem: { factor: number; since: number; complained: number };
 }
 
 export function newState(money: number): WorldState {
@@ -80,5 +94,12 @@ export function newState(money: number): WorldState {
     rentLevel: BALANCE.rent.start,
     peak: 0,
     over: null,
+    reachedGoal: false,
+    lastActed: 0,
+    lastTaxes: BALANCE.money.startTax,
+    rival: null,
+    polls: [],
+    elections: [],
+    problem: { factor: 0, since: 0, complained: 0 },
   };
 }

@@ -1,5 +1,8 @@
 import { clockText } from './calendar.ts';
 import { factoryName, shopName } from './names.ts';
+import { FACTORS, NEEDS, NEED_NAMES } from './factors.ts';
+import { memoriesOf } from './memories.ts';
+import { explain, type WhyLine } from './mood.ts';
 import { Doing, FRIENDS } from './people.ts';
 import { Built } from './tiles.ts';
 import type { World } from './world.ts';
@@ -21,6 +24,11 @@ export interface PersonDetail {
   facts: { label: string; value: string; tile?: number }[];
   friends: PersonLink[];
   family: PersonLink[];
+  /** Happiness in tenths. 1000 minus every line below equals this exactly. */
+  happiness: number;
+  why: { need: string; lines: WhyLine[] }[];
+  /** Null for children, who do not vote. */
+  opinion: { total: number; base: number; memories: { text: string; value: number }[] } | null;
 }
 
 export interface PlaceDetail {
@@ -78,7 +86,14 @@ export function describePerson(w: World, r: number): PersonDetail {
     const friend = people.friends[r * FRIENDS + i];
     if (friend !== -1) friends.push({ id: friend, name: people.name(friend) });
   }
+  const { tenths, lines } = explain(w, r);
+  const needOf = new Map(FACTORS.map((factor) => [factor.id as string, factor.need]));
   return {
+    happiness: tenths,
+    why: NEEDS.map((need) => ({ need: NEED_NAMES[need], lines: lines.filter(({ id }) => needOf.get(id) === need) })).filter((group) => group.lines.length > 0),
+    opinion: isAdult
+      ? { total: people.support[r], base: people.opinion[r], memories: memoriesOf(w, r).map(({ text, value }) => ({ text, value })) }
+      : null,
     id: r,
     name: people.name(r),
     about: `${people.age[r]}, ${roleOf(w, r)}`,

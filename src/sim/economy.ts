@@ -1,5 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import { nextStep } from './growth.ts';
+import { remember, rememberAll } from './memories.ts';
 import { loseWork } from './population.ts';
 import type { DayRecord, Department, Line } from './state.ts';
 import { Built } from './tiles.ts';
@@ -205,7 +206,7 @@ function runBusinesses(w: World): void {
         while (places.workers[tile] > places.jobs[tile] && crew.length > 0) {
           const r = crew.pop()!;
           loseWork(w, r);
-          w.onLaidOff?.(r, tile);
+          remember(w, r, 'laidOff', BALANCE.opinion.laidOff);
         }
       }
     }
@@ -277,17 +278,30 @@ function closeBooks(w: World, totals: Totals): void {
     rent: averageRent(w),
     wage: totals.wage,
     vacancy: totals.vacancy,
+    happiness: w.mood.happiness,
+    support: w.mood.support,
   };
   state.history.push(record);
   state.money.opening = city.money;
   state.money.today = {};
   state.money.badDays = city.money < limits.bankruptBelow ? state.money.badDays + 1 : 0;
+  noticeTaxes(w);
+  if (people.count >= BALANCE.growthSteps.at(-1)!) state.reachedGoal = true;
   if (state.money.badDays >= limits.bankruptMonths + limits.graceMonths) state.over ??= 'broke';
   if (people.count > state.peak) {
     const before = nextStep(state.peak);
     state.peak = people.count;
     for (let step = before; step < nextStep(state.peak); step++) book(w, 'grants', limits.growthGrants[step] ?? 0);
   }
+}
+
+/** People compare today's income tax with yesterday's. */
+function noticeTaxes(w: World): void {
+  const { state } = w;
+  const points = Math.round((state.money.incomeTax - state.lastTaxes) * 100);
+  if (points > 0) rememberAll(w, 'taxesUp', points * BALANCE.opinion.taxPoint);
+  if (points < 0) rememberAll(w, 'taxesDown', -points * BALANCE.opinion.taxCutPoint);
+  state.lastTaxes = state.money.incomeTax;
 }
 
 export function averageRent(w: World): number {

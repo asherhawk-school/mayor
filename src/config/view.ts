@@ -54,6 +54,12 @@ export const SAVES = {
   autosaveSeconds: 10,
 } as const;
 
+/** From fine to bad, for the map views. One warm hue that only gets darker. */
+export const TROUBLE_RAMP = [0xf7ecd0, 0xefb277, 0xd4663c, 0x8f1f1c] as const;
+
+/** For lines on charts, in this order. Checked for color blindness against the panel color. */
+export const SERIES_COLORS = ['#2a6fb0', '#c4622d'] as const;
+
 /** How many moving things are drawn at once. Only those near the middle of the view are shown. */
 export const CROWD = {
   maxPeople: 300,
