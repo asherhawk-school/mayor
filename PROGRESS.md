@@ -142,6 +142,8 @@ What this pass changed:
 - Rivals are 2 points stronger (`elections.rivalAppeal`).
 - The fixer bot now uses buses and laws. It used to ignore long trips, traffic, and smoke.
 
+All 400 cities were played again after bridges were added, and every total came out the same.
+
 Run them again with `npm run bots`.
 
 ## Next
