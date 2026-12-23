@@ -7,11 +7,18 @@ import { square } from './cityLayers.ts';
 import { Instances } from './instances.ts';
 
 const BLOCKED = new Color(COLORS.blocked);
+const service = new Color(COLORS.service);
 const TOOL_COLORS: Record<Tool, Color> = {
   road: new Color(COLORS.road),
   homes: new Color(COLORS.homes),
   shops: new Color(COLORS.shops),
   industry: new Color(COLORS.industry),
+  park: new Color(COLORS.park),
+  fire: service,
+  police: service,
+  clinic: service,
+  school: service,
+  bus: service,
   remove: new Color(COLORS.remove),
 };
 

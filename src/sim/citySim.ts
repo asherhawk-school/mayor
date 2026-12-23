@@ -1,7 +1,7 @@
 import { BALANCE } from '../config/balance.ts';
 import type { City } from './city.ts';
 import { Terrain } from './tiles.ts';
-import { builtBy, planStroke, type Stroke } from './stroke.ts';
+import { builtBy, planStroke, unlocksAt, type Stroke } from './stroke.ts';
 
 /** Enough to put back exactly what an edit changed. */
 interface Edit {
@@ -14,6 +14,9 @@ interface Edit {
 export type StrokeResult =
   | { ok: true; tiles: number[]; cost: number }
   | { ok: false; reason: 'nothing-to-do' | 'blocked' }
+  | { ok: false; reason: 'over' }
+  /** The city has not reached the size this tool needs. */
+  | { ok: false; reason: 'locked'; needs: number }
   | { ok: false; reason: 'money'; shortBy: number };
 
 /** Owns one city and is the only thing allowed to change it. */
@@ -29,8 +32,11 @@ export class CitySim {
     return this.edits.length;
   }
 
-  apply(stroke: Stroke): StrokeResult {
+  /** `peak` is the most people the city has had, which decides what is unlocked. */
+  apply(stroke: Stroke, peak = Infinity): StrokeResult {
     const { city } = this;
+    const needs = unlocksAt(stroke.tool);
+    if (peak < needs) return { ok: false, reason: 'locked', needs };
     const plan = planStroke(city, stroke);
     if (plan.tiles.length === 0) return { ok: false, reason: plan.blocked.length > 0 ? 'blocked' : 'nothing-to-do' };
     if (plan.shortBy > 0) return { ok: false, reason: 'money', shortBy: plan.shortBy };

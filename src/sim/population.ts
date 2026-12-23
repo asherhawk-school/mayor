@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance.ts';
+import { wageAt } from './economy.ts';
 import { FIRST_NAMES, LAST_NAMES } from './names.ts';
 import { Doing, FRIENDS } from './people.ts';
 import { homeOf, planShifts } from './routine.ts';
@@ -14,6 +15,7 @@ export function settle(w: World, home: number): number {
   const h = households.add(-1);
   if (h === -1) return -1;
   assignHome(w, h, home);
+  households.savings[h] = BALANCE.economy.startSavings * (0.4 + dice.roll() * 1.2);
   const lastName = dice.below(LAST_NAMES.length);
   const kind = dice.roll();
   const age = dice.below(26) + 21;
@@ -45,7 +47,7 @@ export function addPerson(w: World, h: number, age: number, lastName: number): n
   people.lastName[r] = lastName;
   people.age[r] = age;
   people.birthday[r] = dice.below(BALANCE.time.daysPerYear);
-  people.skill[r] = 0.6 + (dice.roll() + dice.roll()) * 0.45;
+  people.skill[r] = 0.55 + (dice.roll() + dice.roll()) * 0.45;
   const shift = dice.roll();
   people.shift[r] = shift < residents.shiftShare[0] ? 0 : shift < residents.shiftShare[0] + residents.shiftShare[1] ? 1 : 2;
   people.movedIn[r] = w.day;
@@ -86,6 +88,7 @@ export function takeWork(w: World, r: number, tile: number): void {
   loseWork(w, r);
   w.people.work[r] = tile;
   w.places.workers[tile]++;
+  if (w.people.isAdult(r)) w.people.wage[r] = wageAt(w, r, tile);
   // A first guess, until they have made the trip.
   w.people.commute[r] = w.distance(homeOf(w, r), tile) * BALANCE.travel.driveMinutesPerTile;
   planShifts(w, r);
@@ -95,7 +98,7 @@ export function loseWork(w: World, r: number): void {
   const tile = w.people.work[r];
   if (tile === -1) return;
   w.people.work[r] = -1;
-  w.people.commute[r] = w.people.jam[r] = 0;
+  w.people.commute[r] = w.people.jam[r] = w.people.wage[r] = 0;
   if (w.places.workers[tile] > 0) w.places.workers[tile]--;
   planShifts(w, r);
 }

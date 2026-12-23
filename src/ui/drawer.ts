@@ -23,12 +23,14 @@ export class Drawer {
     if (key !== this.showing) this.body.scrollTop = 0;
     this.showing = key;
     this.heading.textContent = title;
+    this.element.hidden = false;
+    // Panels that update themselves pass the same content every time.
+    if (content.length === this.body.childNodes.length && content.every((node, i) => node === this.body.childNodes[i])) return;
     // Keep keyboard focus on the same button when its panel refreshes.
     const active = document.activeElement;
     const focusKey = active instanceof HTMLElement && this.body.contains(active) ? active.dataset.key : undefined;
     this.body.replaceChildren(...content);
     if (focusKey) this.body.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
-    this.element.hidden = false;
   }
 
   close(): void {

@@ -1,6 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import { COLORS } from '../config/view.ts';
-import type { Tool } from '../sim/stroke.ts';
+import { priceOf, unlocksAt, type Tool } from '../sim/stroke.ts';
 import { byId, dollars } from './page.ts';
 
 /** What is in the player's hand. `null` is the empty hand, which moves the map. */
@@ -56,13 +56,34 @@ const TOOLS: ToolButton[] = [
     icon: zoneIcon(COLORS.industry),
   },
   {
+    hand: 'park',
+    label: 'Park',
+    price: `${dollars(build.park)} a tile`,
+    hint: 'Click to place a park, or drag for a bigger one. People need one within a short walk.',
+    icon: `<circle cx="13" cy="10" r="7.500" fill="#4f8a4c"/><path d="M13 12v11" stroke="#7a5a3a" stroke-width="3" stroke-linecap="round"/>`,
+  },
+  service('fire', 'Fire', 'Fire crews reach nearby homes along the roads. Closer is faster.', '#c8443a', 'M13 5c4 4 5 6 5 9a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 2 1.500 2C12 10 11 8 13 5z'),
+  service('police', 'Police', 'Police reach nearby homes along the roads. Closer is safer.', '#35578f', 'M13 5l7 2.500v5c0 4-3 6.500-7 8.500-4-2-7-4.500-7-8.500v-5z'),
+  service('clinic', 'Clinic', 'People want a clinic they can reach quickly.', '#4c9a8f', 'M11 6h4v5h5v4h-5v5h-4v-5H6v-4h5z'),
+  service('school', 'School', `Each school has seats for ${BALANCE.buildings.schoolSeats} children.`, '#b96a33', 'M13 5l8 4-8 4-8-4zM8 12.500v4c2 2 8 2 10 0v-4l-5 2.500z'),
+  {
     hand: 'remove',
     label: 'Remove',
     price: `Roads ${dollars(build.removeRoad)}`,
-    hint: `Drag a box to remove roads (${dollars(build.removeRoad)} a tile) and zones (free).`,
+    hint: `Drag a box to remove roads (${dollars(build.removeRoad)} a tile), zones, and buildings (free). Families in the way lose their homes.`,
     icon: `<path d="M6 6l14 14M20 6L6 20" stroke="${hex(COLORS.blocked)}" stroke-width="4" stroke-linecap="round"/>`,
   },
 ];
+
+function service(hand: Tool, label: string, hint: string, color: string, path: string): ToolButton {
+  return {
+    hand,
+    label,
+    price: dollars(priceOf(hand)),
+    hint,
+    icon: `<rect x="1" y="1" width="24" height="24" rx="5" fill="${color}"/><path d="${path}" fill="#fff"/>`,
+  };
+}
 
 export class Toolbar {
   private readonly buttons = new Map<Hand, HTMLButtonElement>();
@@ -72,7 +93,7 @@ export class Toolbar {
     const bar = byId('toolbar');
     TOOLS.forEach((tool, i) => {
       const button = createButton(tool.label, tool.price, tool.icon);
-      button.title = `${tool.label} (${i + 1})`;
+      button.title = i < 9 ? `${tool.label} (${i + 1})` : tool.label;
       button.addEventListener('click', () => onPick(tool.hand));
       this.buttons.set(tool.hand, button);
       bar.append(button);
@@ -96,6 +117,22 @@ export class Toolbar {
 
   setUndoCount(edits: number): void {
     this.undoButton.disabled = edits === 0;
+  }
+
+  /** Shows which tools the city has not grown enough for yet. */
+  setPeak(peak: number): void {
+    for (const tool of TOOLS) {
+      const needs = tool.hand ? unlocksAt(tool.hand) : 0;
+      const button = this.buttons.get(tool.hand)!;
+      const isLocked = peak < needs;
+      if (button.disabled === isLocked) continue;
+      button.disabled = isLocked;
+      button.querySelector('small')!.textContent = isLocked ? `At ${needs.toLocaleString('en-US')}` : tool.price;
+    }
+  }
+
+  isUnlocked(hand: Hand): boolean {
+    return !this.buttons.get(hand)?.disabled;
   }
 
   /** The tool for a number key, or undefined when that number has none. */

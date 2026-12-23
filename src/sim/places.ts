@@ -15,6 +15,14 @@ export class Places {
   readonly jobs: Uint8Array;
   readonly workers: Uint8Array;
 
+  /** Homes: daily rent for one family. */
+  readonly rent: Float32Array;
+  /** Businesses: money in the bank, recent daily profit, and today's sales and wages so far. */
+  readonly cash: Float32Array;
+  readonly profit: Float32Array;
+  readonly sales: Float32Array;
+  readonly bill: Float32Array;
+
   private readonly city: City;
   private lists: number[][] | null = null;
 
@@ -27,6 +35,11 @@ export class Places {
     this.homesUsed = new Uint8Array(tiles);
     this.jobs = new Uint8Array(tiles);
     this.workers = new Uint8Array(tiles);
+    this.rent = new Float32Array(tiles);
+    this.cash = new Float32Array(tiles);
+    this.profit = new Float32Array(tiles);
+    this.sales = new Float32Array(tiles);
+    this.bill = new Float32Array(tiles);
   }
 
   /** All finished buildings of one kind, in map order. */
@@ -50,6 +63,7 @@ export class Places {
     this.builtOn[tile] = day;
     if (kind === Built.Shops) this.jobs[tile] = BALANCE.buildings.shopStartJobs;
     if (kind === Built.Industry) this.jobs[tile] = BALANCE.buildings.factoryStartJobs;
+    if (kind === Built.Shops || kind === Built.Industry) this.cash[tile] = BALANCE.economy.startCash;
     if (kind === Built.School) this.jobs[tile] = BALANCE.buildings.schoolSeats;
     this.changed();
   }

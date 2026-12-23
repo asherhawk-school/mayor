@@ -30,6 +30,8 @@ export class People {
   readonly shift = new Uint8Array(MAX_PEOPLE);
   /** 0.6 to 1.6. Decides pay. */
   readonly skill = new Float32Array(MAX_PEOPLE);
+  /** Pay per day before tax. 0 without a job. */
+  readonly wage = new Float32Array(MAX_PEOPLE);
   readonly friends = new Int32Array(MAX_PEOPLE * FRIENDS);
   readonly movedIn = new Int32Array(MAX_PEOPLE);
 
@@ -149,6 +151,13 @@ export class Households {
   readonly home = new Int32Array(MAX_HOUSEHOLDS);
   readonly size = new Uint8Array(MAX_HOUSEHOLDS);
   readonly members = new Int32Array(MAX_HOUSEHOLDS * MAX_HOUSEHOLD);
+  readonly savings = new Float32Array(MAX_HOUSEHOLDS);
+  /** Yesterday's pay after tax. */
+  readonly income = new Float32Array(MAX_HOUSEHOLDS);
+  /** Days in a row with no home, no money, or nobody earning. */
+  readonly homelessDays = new Uint8Array(MAX_HOUSEHOLDS);
+  readonly brokeDays = new Uint8Array(MAX_HOUSEHOLDS);
+  readonly joblessDays = new Uint8Array(MAX_HOUSEHOLDS);
   private free: number[] = [];
 
   add(home: number): number {

@@ -1,10 +1,13 @@
 import { BALANCE } from './config/balance.ts';
 import type { PlaceView } from './render/buildings.ts';
 import { Stage } from './render/stage.ts';
+import type { Action } from './sim/actions.ts';
 import type { City } from './sim/city.ts';
 import type { PersonDetail } from './sim/describe.ts';
 import { planStroke, type Stroke, type TilePoint } from './sim/stroke.ts';
+import { BudgetPanel } from './ui/budgetPanel.ts';
 import { CitiesDialog, randomSeed } from './ui/citiesDialog.ts';
+import { showEnding } from './ui/ending.ts';
 import { ClockPanel } from './ui/clockPanel.ts';
 import { Controls } from './ui/controls.ts';
 import { CostLabel, describePlan } from './ui/costLabel.ts';
@@ -46,7 +49,9 @@ export class Game {
   private readonly toolbar: Toolbar;
   private readonly clock: ClockPanel;
   private readonly drawer = new Drawer();
+  private readonly budget = new BudgetPanel((action) => this.act(action));
   private readonly cost = new CostLabel();
+  private over: string | null = null;
   private readonly cities: CitiesDialog;
   private readonly help = byId<HTMLDialogElement>('help');
   private readonly stress: 'people' | 'map' | null;
@@ -91,6 +96,7 @@ export class Game {
       this.following = false;
       this.send({ type: 'panel', panel: null });
     };
+    byId('open-budget').addEventListener('click', () => this.togglePanel({ kind: 'budget' }));
     byId('open-cities').addEventListener('click', () => this.openCities());
     byId('open-help').addEventListener('click', () => this.help.showModal());
     document.addEventListener('visibilitychange', () => {
@@ -123,6 +129,9 @@ export class Game {
         if (message.trips) this.stage.addTrips(message.trips);
         if (message.places) this.stage.refreshTiles(this.takePlaces(message.places));
         this.toolbar.setUndoCount(message.undoCount);
+        this.toolbar.setPeak(message.peak);
+        if (message.over && !this.over) this.end(message.over);
+        this.over = message.over;
         byId('money').textContent = dollars(message.money);
         byId('population').textContent = count(message.population, 'person', 'people');
         return;
@@ -138,7 +147,11 @@ export class Game {
       }
       case 'refused':
         return showNotice(
-          message.reason === 'money' ? `Not enough money. You need ${dollars(message.shortBy)} more.` : "You can't build there.",
+          message.reason === 'money'
+            ? `Not enough money. You need ${dollars(message.shortBy)} more, or a loan.`
+            : message.reason === 'locked'
+              ? `You can build that once ${message.shortBy.toLocaleString('en-US')} people live here.`
+              : "You can't build there.",
           'bad',
         );
       case 'panel':
@@ -165,6 +178,7 @@ export class Game {
     this.drawer.close();
     this.city = city;
     this.cityKey = cityKey;
+    this.over = null;
     this.step = this.stage.clock = step;
     this.places = { kind: new Uint8Array(city.built.length), level: new Uint8Array(city.built.length) };
     this.takePlaces(places);
@@ -196,6 +210,21 @@ export class Game {
     this.send({ type: 'panel', panel });
   }
 
+  private togglePanel(panel: PanelRequest): void {
+    if (this.panel?.kind === panel.kind) this.drawer.close();
+    else this.openPanel(panel);
+  }
+
+  private act(action: Action): void {
+    this.send({ type: 'act', cityKey: this.cityKey, action });
+  }
+
+  private end(reason: 'broke'): void {
+    this.clock.choose(0);
+    this.drawer.close();
+    showEnding(reason, this.city!.name, { newCity: () => this.openCities() });
+  }
+
   private showPanel(data: PanelData): void {
     // Skip an answer to something the player has already moved on from.
     if (data.kind !== this.panel?.kind) return;
@@ -203,6 +232,10 @@ export class Game {
       if (this.panel.kind !== 'person' || this.panel.id !== data.person.id) return;
       this.selected = data.person;
       this.drawer.show(`person-${data.person.id}`, data.person.name, personContent(data.person, this.personActions));
+    } else if (data.kind === 'budget') {
+      this.selected = null;
+      this.budget.update(data.budget);
+      this.drawer.show('budget', 'Budget', [this.budget.element]);
     } else {
       this.selected = null;
       this.drawer.show(`place-${data.place.tile}`, data.place.title, placeContent(data.place, this.personActions));
@@ -238,6 +271,7 @@ export class Game {
   // ---- Building ----
 
   private pick(hand: Hand): void {
+    if (!this.toolbar.isUnlocked(hand)) return;
     this.cancel();
     this.hand = hand;
     this.controls.setHand(hand);

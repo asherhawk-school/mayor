@@ -27,7 +27,11 @@ export const BALANCE = {
     policeStation: 6_000,
     clinic: 6_000,
     school: 8_000,
+    busStop: 1_500,
   },
+
+  /** The most people the city has ever had must reach this before a tool can be used. */
+  unlockAt: { fire: 250, police: 250, clinic: 250, school: 250, bus: 1_000, apartments: 1_000, towers: 2_500, laws: 1_000, areaLaws: 2_500 },
 
   undoLimit: 200,
 
@@ -76,6 +80,10 @@ export const BALANCE = {
     policeStation: 150,
     clinic: 120,
     school: 150,
+    busStop: 40,
+    /** Water, trash, and city staff. Cost per person, plus more per person as the city grows. */
+    adminPerPerson: 2.6,
+    adminGrowth: 0.6,
   },
 
   money: {
@@ -86,6 +94,71 @@ export const BALANCE = {
     maxRentChangePerMonth: 0.05,
     bankruptBelow: -20_000,
     bankruptMonths: 3,
+    /** Months between the warning and the end of the game. */
+    graceMonths: 3,
+    /** Department budgets, as a share of normal. */
+    minFunding: 0.5,
+    maxFunding: 1.5,
+    loanStep: 10_000,
+    /** The most you can owe: this much, plus an amount per person. */
+    loanBase: 30_000,
+    loanPerPerson: 20,
+    loanInterestPerDay: 0.008,
+    /** Paid once each time the city first reaches the next growth step. */
+    growthGrants: [0, 5_000, 10_000, 20_000, 50_000],
+  },
+
+  /** Money that people and businesses handle. All amounts are per day. */
+  economy: {
+    pension: 70,
+    benefit: 25,
+    /** Pay compared with the average wage. */
+    shopPay: 0.92,
+    factoryPay: 1.04,
+    /** What an adult and a child would like to spend in shops, and the least they get by on. */
+    adultSpending: 40,
+    childSpending: 12,
+    basicSpending: 0.35,
+    startSavings: 400,
+    /** Sales one shop worker can handle, and what one factory worker makes. */
+    salesPerWorker: 190,
+    outputPerWorker: 172,
+    shopCost: 60,
+    factoryCost: 140,
+    /** Factory orders swing this much above and below normal, over this many days. */
+    orderSwing: 0.13,
+    orderDays: 38,
+    startCash: 2_000,
+    closeBelow: -1_500,
+    /** Business tax above the starting rate puts companies off by this much per point. */
+    taxDrag: 6,
+  },
+
+  rent: {
+    start: 42,
+    lowest: 20,
+    /** Builders start homes once rent covers their costs. Land costs more in a bigger city: this much per doubling past 125 people. */
+    toBuild: 28,
+    toBuildPerDoubling: 5,
+    /** Rent stays put when this share of homes is empty. */
+    normalVacancy: 0.07,
+    /** Landlords stop raising rent at this share of the average household's pay. */
+    highestShare: 0.72,
+  },
+
+  growth: {
+    /** Families who would like to move in each day: a fixed number plus a share of the population. */
+    familiesPerDay: 1.2,
+    familiesPerPerson: 0.013,
+    /** New buildings per day: at least this many, or a share of what is there. */
+    buildingsPerDay: 2,
+    buildingShare: 0.06,
+    /** Days a building must stand before it can be replaced by a bigger one. */
+    upgradeAge: 8,
+    /** Days a family puts up with having no home, or no money, before leaving. */
+    homelessDays: 4,
+    brokeDays: 6,
+    noJobDays: 12,
   },
 
   residents: {
@@ -103,6 +176,8 @@ export const BALANCE = {
     shiftShare: [0.78, 0.13, 0.09],
     /** Bedtime comes this long before the next shift. */
     bedBeforeShift: [60, 78, 84],
+    /** The latest anyone goes to bed, counted from when they last did. */
+    latestBedSteps: 158,
     dayOffChance: 1 / 7,
   },
 

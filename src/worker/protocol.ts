@@ -1,13 +1,16 @@
+import type { Action } from '../sim/actions.ts';
 import type { City } from '../sim/city.ts';
 import type { PersonDetail, PlaceDetail } from '../sim/describe.ts';
+import type { BudgetReport } from '../sim/reports.ts';
 import type { SaveInfo } from '../sim/save.ts';
+import type { WorldState } from '../sim/state.ts';
 import type { Stroke } from '../sim/stroke.ts';
 import type { TripBatch } from '../sim/trips.ts';
 
 /** What the side panel is showing. The simulation keeps sending fresh details while it is open. */
-export type PanelRequest = { kind: 'person'; id: number } | { kind: 'place'; tile: number };
+export type PanelRequest = { kind: 'person'; id: number } | { kind: 'place'; tile: number } | { kind: 'budget' };
 
-export type PanelData = { kind: 'person'; person: PersonDetail } | { kind: 'place'; place: PlaceDetail };
+export type PanelData = { kind: 'person'; person: PersonDetail } | { kind: 'place'; place: PlaceDetail } | { kind: 'budget'; budget: BudgetReport };
 
 /** Messages from the page to the simulation. */
 export type ToSim =
@@ -17,6 +20,7 @@ export type ToSim =
   | { type: 'speed'; speed: number }
   | { type: 'stroke'; cityKey: number; stroke: Stroke }
   | { type: 'undo'; cityKey: number }
+  | { type: 'act'; cityKey: number; action: Action }
   | { type: 'panel'; panel: PanelRequest | null }
   | { type: 'save'; name: string }
   | { type: 'save-now' }
@@ -41,13 +45,16 @@ export type FromSim =
       step: number;
       money: number;
       population: number;
+      /** The most people the city has ever had, which decides what is unlocked. */
+      peak: number;
+      over: WorldState['over'];
       undoCount: number;
       trips: TripBatch | null;
       places: PlaceChanges | null;
     }
   /** Some tiles changed. The three lists line up. */
   | { type: 'tiles'; tiles: number[]; terrain: Uint8Array; built: Uint8Array }
-  | { type: 'refused'; reason: 'blocked' | 'money'; shortBy: number }
+  | { type: 'refused'; reason: 'blocked' | 'money' | 'locked'; shortBy: number }
   | { type: 'panel'; data: PanelData }
   /** What the panel was showing no longer exists. */
   | { type: 'panel-gone'; text: string }

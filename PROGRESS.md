@@ -27,19 +27,43 @@ Open http://localhost:5173/?stress for the speed test: every tile that can be bu
 | A drawn road network survives a page reload exactly | Pass. Land, buildings, and money had identical hashes before and after a browser reload. Also covered by `tests/saves.test.ts`. |
 | A full map runs at 60 fps | Pass. 60 fps with 12,646 tiles built, at 2880 x 1626 in Chrome on an M1 Mac. Slowest 1% of frames: 16.8 ms. |
 
+### Stage 2: Residents
+- [x] Residents with homes, jobs, friends, shifts, and daily routines
+- [x] Shared, remembered routes along roads, with traffic counted per tile
+- [x] Click a person, car, or building for details, with a follow camera
+- [x] Speed test with 5,000 residents
+
+| Done when | Result |
+|---|---|
+| You can follow one person through a full day | Pass. `tests/residents.test.ts` follows a worker from bed to work and back. |
+| Nobody gets stuck over 30 simulated days | Pass, in the tests and in 12 more towns. |
+| The same seed gives the same result twice | Pass. |
+
+### Stage 3: Money
+- [x] Taxes, building costs, daily costs, department budgets, loans
+- [x] Shops and factories hire, earn, grow, and close
+- [x] Rent reacts to how many homes are empty
+- [x] Budget screen with a graph
+
+| Done when | Result |
+|---|---|
+| Every dollar adds up in an automatic test | Pass. `tests/money.test.ts` checks every day of three random games. |
+| You can go broke | Pass, from a one-time loss and from daily bills alone. |
+
 ## Next
 
-Stage 2: Residents. Not started.
+Stage 4: Happiness.
 
 ## Choices the plan left open
 
 All prices are in `src/config/balance.ts`.
 
 - Zoning costs $10 a tile. Clearing trees adds $20 a tile. Removing a road costs $10 a tile, and removing a zone is free.
-- You cannot spend more than you have. Loans come in stage 3.
+- You cannot build with money you do not have, but daily bills can push the city into debt.
 - Trees can be built over. Water and hills cannot.
 - A road that meets water or a hill tries its other corner, then stops at the obstacle. There are no bridges.
-- Zones can be drawn away from roads. The rule that buildings must touch a road starts when buildings exist.
+- Zones can be drawn away from roads, but nothing is built there until a road touches them.
+- Parks and stations have to be removed before anything else can go in their place.
 - Undo gives back the full cost and brings back cleared trees. It goes back 200 edits.
 - Each city has its own autosave, written after every change. The 10 newest are kept. Named copies are never deleted automatically.
 - Saves hold the land itself, not just the seed, so changing the map generator later will not change old cities.

@@ -1,7 +1,9 @@
 import { BALANCE } from '../config/balance.ts';
+import { perform } from '../sim/actions.ts';
 import { SAVES } from '../config/view.ts';
 import { copyCity, createCity } from '../sim/city.ts';
 import { describePerson, describePlace } from '../sim/describe.ts';
+import { budgetReport } from '../sim/reports.ts';
 import { makeSave, readSave, type SaveInfo, type SaveRecord } from '../sim/save.ts';
 import { fillCity } from '../sim/stress.ts';
 import { foundTown, layOutTown } from '../sim/town.ts';
@@ -92,6 +94,7 @@ export class SimHost {
         const outcome = this.world.apply(message.stroke);
         if (outcome.ok) this.tilesChanged(outcome.tiles);
         else if (outcome.reason === 'money') this.post({ type: 'refused', reason: 'money', shortBy: outcome.shortBy });
+        else if (outcome.reason === 'locked') this.post({ type: 'refused', reason: 'locked', shortBy: outcome.needs });
         else if (outcome.reason === 'blocked') this.post({ type: 'refused', reason: 'blocked', shortBy: 0 });
         return;
       }
@@ -100,6 +103,14 @@ export class SimHost {
         const tiles = this.world.undo();
         if (tiles) this.tilesChanged(tiles);
         return;
+      }
+      case 'act': {
+        if (message.cityKey !== this.cityKey) return;
+        const problem = perform(this.world, message.action);
+        if (problem) this.post({ type: 'notice', tone: 'bad', text: problem });
+        this.tick();
+        this.sendPanel();
+        return this.autosave();
       }
       case 'panel':
         this.panel = message.panel;
@@ -193,6 +204,8 @@ export class SimHost {
       step: world.step,
       money: world.city.money,
       population: world.people.count,
+      peak: world.state.peak,
+      over: world.state.over,
       undoCount: world.undoCount,
       trips: world.trips?.take() ?? null,
       places: changed.length > 0 ? this.placeChanges(changed) : null,
@@ -212,6 +225,7 @@ export class SimHost {
     this.sincePanel = 0;
     const { panel, world } = this;
     if (!panel) return;
+    if (panel.kind === 'budget') return this.post({ type: 'panel', data: { kind: 'budget', budget: budgetReport(world) } });
     if (panel.kind === 'person') {
       if (world.people.alive[panel.id]) return this.post({ type: 'panel', data: { kind: 'person', person: describePerson(world, panel.id) } });
       this.panel = null;

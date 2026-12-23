@@ -1,8 +1,8 @@
 import { BALANCE } from '../config/balance.ts';
 import type { CityMap } from './city.ts';
-import { Built, Terrain, canBuildOn, isZone } from './tiles.ts';
+import { Built, Terrain, canBuildOn, isService, isZone } from './tiles.ts';
 
-export type Tool = 'road' | 'homes' | 'shops' | 'industry' | 'remove';
+export type Tool = 'road' | 'homes' | 'shops' | 'industry' | 'park' | 'fire' | 'police' | 'clinic' | 'school' | 'bus' | 'remove';
 
 export interface TilePoint {
   x: number;
@@ -36,8 +36,44 @@ const BUILDS: Record<Tool, number> = {
   homes: Built.Homes,
   shops: Built.Shops,
   industry: Built.Industry,
+  park: Built.Park,
+  fire: Built.FireStation,
+  police: Built.PoliceStation,
+  clinic: Built.Clinic,
+  school: Built.School,
+  bus: Built.BusStop,
   remove: Built.None,
 };
+
+const { build, unlockAt } = BALANCE;
+const PRICES: Record<Tool, number> = {
+  road: build.road,
+  homes: build.zone,
+  shops: build.zone,
+  industry: build.zone,
+  park: build.park,
+  fire: build.fireStation,
+  police: build.policeStation,
+  clinic: build.clinic,
+  school: build.school,
+  bus: build.busStop,
+  remove: 0,
+};
+
+/** Price for one tile. */
+export function priceOf(tool: Tool): number {
+  return PRICES[tool];
+}
+
+/** The population a city must have reached before this tool can be used. */
+export function unlocksAt(tool: Tool): number {
+  return (unlockAt as Partial<Record<Tool, number>>)[tool] ?? 0;
+}
+
+/** Big buildings go up one at a time, where the drag ends. */
+function isSingle(tool: Tool): boolean {
+  return isService(BUILDS[tool]) && tool !== 'park';
+}
 
 export function builtBy(tool: Tool): number {
   return BUILDS[tool];
@@ -47,7 +83,8 @@ export function planStroke(city: CityMap, stroke: Stroke): StrokePlan {
   const target = builtBy(stroke.tool);
   const plan: StrokePlan = { tiles: [], blocked: [], cost: 0, treesCleared: 0, shortBy: 0 };
 
-  const covered = stroke.tool === 'road' ? roadPath(city, stroke) : { open: rectangle(city.size, stroke), blocked: [] };
+  const box = isSingle(stroke.tool) ? { ...stroke, from: stroke.to } : stroke;
+  const covered = stroke.tool === 'road' ? roadPath(city, stroke) : { open: rectangle(city.size, box), blocked: [] };
   plan.blocked.push(...covered.blocked);
 
   for (const tile of covered.open) {
@@ -62,8 +99,13 @@ export function planStroke(city: CityMap, stroke: Stroke): StrokePlan {
       }
       if (now === target) continue;
       // Zoning around a road leaves the road alone. Drawing a road over a zone replaces the zone.
-      if (isZone(target) && now === Built.Road) continue;
-      plan.cost += target === Built.Road ? BALANCE.build.road : BALANCE.build.zone;
+      if (target !== Built.Road && now === Built.Road) continue;
+      if (isService(now)) {
+        // Take a park or station out first. Nobody should lose one to a stray drag.
+        if (!isZone(target)) plan.blocked.push(tile);
+        continue;
+      }
+      plan.cost += priceOf(stroke.tool);
       if (city.terrain[tile] === Terrain.Trees) {
         plan.cost += BALANCE.build.clearTrees;
         plan.treesCleared++;
@@ -105,7 +147,7 @@ function roadPath(city: CityMap, stroke: Stroke): { open: number[]; blocked: num
 }
 
 function firstBlocked(city: CityMap, path: number[]): number {
-  return path.findIndex((tile) => !canBuildOn(city.terrain[tile]));
+  return path.findIndex((tile) => !canBuildOn(city.terrain[tile]) || isService(city.built[tile]));
 }
 
 function corner(size: number, from: TilePoint, to: TilePoint, first: 'x' | 'z'): number[] {

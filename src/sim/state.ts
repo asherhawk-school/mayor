@@ -1,0 +1,84 @@
+import { BALANCE } from '../config/balance.ts';
+
+/** Every kind of money that goes in or out of the city's account. Each dollar belongs to exactly one. */
+export const LINES = {
+  incomeTax: 'Income tax',
+  businessTax: 'Business tax',
+  fees: 'Fees and fares',
+  grants: 'Grants',
+  loans: 'Loans',
+  building: 'Building',
+  roads: 'Roads and lights',
+  parks: 'Parks',
+  police: 'Police',
+  fire: 'Fire',
+  clinics: 'Clinics',
+  schools: 'Schools',
+  buses: 'Buses',
+  laws: 'Cost of laws',
+  admin: 'Water, trash, and staff',
+  interest: 'Loan interest',
+  events: 'Events',
+} as const;
+export type Line = keyof typeof LINES;
+export type Lines = Partial<Record<Line, number>>;
+
+export const DEPARTMENTS = ['police', 'fire', 'clinics', 'schools', 'parks', 'roads'] as const;
+export type Department = (typeof DEPARTMENTS)[number];
+
+/** One finished day in the city's history. `opening` plus every line equals `closing`. */
+export interface DayRecord {
+  day: number;
+  opening: number;
+  closing: number;
+  lines: Lines;
+  population: number;
+  /** Share of working-age people without a job, 0 to 1. */
+  unemployment: number;
+  rent: number;
+  wage: number;
+  /** Share of homes that are empty. */
+  vacancy: number;
+}
+
+export interface Finances {
+  incomeTax: number;
+  businessTax: number;
+  funding: Record<Department, number>;
+  owed: number;
+  /** Today's account, still being filled in. */
+  opening: number;
+  today: Lines;
+  /** Days in a row that ended deep in debt. */
+  badDays: number;
+}
+
+/** Saved with the city exactly as it is, so it can hold only plain values, lists, and objects. */
+export interface WorldState {
+  money: Finances;
+  history: DayRecord[];
+  /** Typical daily rent for one home. Each building moves toward it. */
+  rentLevel: number;
+  /** The most people the city has ever had. Decides what is unlocked. */
+  peak: number;
+  /** Why the game ended, or null while it is going. */
+  over: 'broke' | null;
+}
+
+export function newState(money: number): WorldState {
+  return {
+    money: {
+      incomeTax: BALANCE.money.startTax,
+      businessTax: BALANCE.money.startTax,
+      funding: { police: 1, fire: 1, clinics: 1, schools: 1, parks: 1, roads: 1 },
+      owed: 0,
+      opening: money,
+      today: {},
+      badDays: 0,
+    },
+    history: [],
+    rentLevel: BALANCE.rent.start,
+    peak: 0,
+    over: null,
+  };
+}

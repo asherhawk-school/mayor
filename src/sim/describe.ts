@@ -64,7 +64,10 @@ export function describePerson(w: World, r: number): PersonDetail {
   if (work !== -1) {
     facts.push({ label: isAdult ? 'Works at' : 'Goes to', value: placeName(w, work), tile: work });
     facts.push({ label: 'Trip there', value: `${Math.round(people.commute[r])} minutes` });
+    if (isAdult) facts.push({ label: 'Pay', value: `$${Math.round(people.wage[r])} a day` });
   }
+  if (home !== -1) facts.push({ label: 'Family rent', value: `$${Math.round(w.places.rent[home])} a day` });
+  facts.push({ label: 'Family savings', value: money(households.savings[h]) });
   const family: PersonLink[] = [];
   for (let i = 0; i < households.size[h]; i++) {
     const other = households.member(h, i);
@@ -127,6 +130,8 @@ function doingText(w: World, r: number): string {
   return `${['Walking', 'Driving', 'Riding the bus'][people.travelBy[r]]} ${purpose}`;
 }
 
+const money = (amount: number) => `${amount < 0 ? '-' : ''}$${Math.abs(Math.round(amount)).toLocaleString('en-US')}`;
+
 export function describePlace(w: World, tile: number): PlaceDetail {
   const { places, people, households, city } = w;
   const kind = city.built[tile];
@@ -148,6 +153,7 @@ export function describePlace(w: World, tile: number): PlaceDetail {
   if (!touchesRoad) about = 'No road touches this, so nobody can get in or out.';
   if (kind === Built.Homes) {
     facts.push({ label: 'Families', value: `${places.homesUsed[tile]} of ${places.units(tile)}` });
+    facts.push({ label: 'Rent', value: `$${Math.round(places.rent[tile])} a day` });
     const living: PersonLink[] = [];
     for (let h = 0; h < households.top; h++) {
       if (!households.alive[h] || households.home[h] !== tile) continue;
@@ -160,6 +166,10 @@ export function describePlace(w: World, tile: number): PlaceDetail {
   } else if (places.jobs[tile] > 0) {
     const isSchool = kind === Built.School;
     facts.push({ label: isSchool ? 'Students' : 'Workers', value: `${places.workers[tile]} of ${places.jobs[tile]}` });
+    if (!isSchool) {
+      facts.push({ label: 'Profit', value: `${money(places.profit[tile])} a day` });
+      facts.push({ label: 'In the bank', value: money(places.cash[tile]) });
+    }
     const staff: PersonLink[] = [];
     for (let r = 0; r < people.top; r++) if (people.alive[r] && people.work[r] === tile) staff.push({ id: r, name: people.name(r) });
     lists.push({ heading: isSchool ? 'Students' : 'Works here', list: staff });

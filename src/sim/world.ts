@@ -1,20 +1,21 @@
 import { BALANCE } from '../config/balance.ts';
 import type { City } from './city.ts';
 import { CitySim, type StrokeResult } from './citySim.ts';
+import { clamp, closeDay, countUp, note, type Totals } from './economy.ts';
+import { growDay } from './growth.ts';
+import { live } from './lives.ts';
 import { Households, MAX_PEOPLE, People } from './people.ts';
 import { Places } from './places.ts';
 import { assignHome, findWork, loseWork, meetSomeone, takeWork } from './population.ts';
 import { Roads } from './roads.ts';
-import { STEPS_PER_DAY, act, leaveBuilding } from './routine.ts';
+import { STEPS_PER_DAY, act, favorite, leaveBuilding } from './routine.ts';
 import { Dice } from './rng.ts';
 import type { Stroke } from './stroke.ts';
 import { Built, isService } from './tiles.ts';
+import { newState, type WorldState } from './state.ts';
 import type { TripLog } from './trips.ts';
 
-/** Saved with the city exactly as it is, so it can hold only plain values, lists, and objects. */
-export interface WorldState {
-  [key: string]: unknown;
-}
+const OVER: StrokeResult = { ok: false, reason: 'over' };
 
 interface Demolished {
   tile: number;
@@ -38,9 +39,14 @@ export class World {
   /** Tiles whose building changed since the page last asked. */
   readonly changedPlaces = new Set<number>();
   /** Everything else worth saving, as plain values only. */
-  readonly state: WorldState = {};
+  readonly state: WorldState;
+  /** Yesterday's count of the city. */
+  totals: Totals | null = null;
+  /** Businesses that have shut since the page last asked. */
+  closures = 0;
   populationLimit = MAX_PEOPLE - 200;
   onRemove: ((r: number) => void) | null = null;
+  onLaidOff: ((r: number, tile: number) => void) | null = null;
 
   private readonly builder: CitySim;
   private lastEditStep = 0;
@@ -55,6 +61,7 @@ export class World {
     this.places = new Places(city);
     this.roads = new Roads(city);
     this.builder = new CitySim(city);
+    this.state = newState(city.money);
   }
 
   get day(): number {
@@ -72,19 +79,29 @@ export class World {
 
   /** Moves the city forward 10 minutes. */
   advance(): void {
+    if (this.state.over) return;
     this.step++;
     const time = this.stepOfDay;
     const { people } = this;
     this.roads.step(STEPS_PER_DAY);
-    if (time === 0) this.roads.newDay();
+    if (time === 0) this.midnight();
     for (let r = 0; r < people.top; r++) if (people.alive[r] && people.next[r] <= this.step) act(this, r);
     // Once a day per person, spread evenly over the day.
     for (let r = time; r < people.top; r += STEPS_PER_DAY) if (people.alive[r]) this.tend(r);
   }
 
+  private midnight(): void {
+    this.roads.newDay();
+    closeDay(this);
+    growDay(this);
+  }
+
   /** Things a person does about their life once a day. */
   private tend(r: number): void {
     const { people, dice } = this;
+    live(this, r);
+    if (!people.alive[r]) return;
+    if (people.favoriteShop[r] === -1) favorite(this, r, people.favoriteShop, Built.Shops);
     if (people.work[r] === -1) findWork(this, r);
     if (dice.chance(0.3)) meetSomeone(this, r);
   }
@@ -93,13 +110,16 @@ export class World {
   afterLoad(): void {
     this.places.changed();
     this.roads.roadsChanged([]);
+    this.totals = countUp(this);
   }
 
   // ---- Building ----
 
   apply(stroke: Stroke): StrokeResult {
     this.forgetOldEdits();
-    const result = this.builder.apply(stroke);
+    const before = this.city.money;
+    const result = this.state.over ? OVER : this.builder.apply(stroke, this.state.peak);
+    note(this, 'building', this.city.money - before);
     if (result.ok) {
       this.lastEditStep = this.step;
       this.knockedDown.push(this.tilesChanged(result.tiles));
@@ -110,7 +130,9 @@ export class World {
 
   undo(): number[] | null {
     this.forgetOldEdits();
+    const before = this.city.money;
     const tiles = this.builder.undo();
+    note(this, 'building', this.city.money - before);
     if (!tiles) return null;
     this.tilesChanged(tiles);
     for (const building of this.knockedDown.pop() ?? []) this.restore(building);
@@ -140,6 +162,18 @@ export class World {
   construct(tile: number, level: number): void {
     this.places.put(tile, level, this.day);
     this.changedPlaces.add(tile);
+  }
+
+  /** Replaces a building with a bigger one. Nobody has to move out. */
+  raise(tile: number): void {
+    const { places } = this;
+    places.level[tile]++;
+    places.builtOn[tile] = this.day;
+    this.changedPlaces.add(tile);
+  }
+
+  rehome(h: number, tile: number): void {
+    assignHome(this, h, tile);
   }
 
   /** Takes a building down. People who lived there are homeless, and people who worked there need a new job. */
@@ -172,6 +206,17 @@ export class World {
   }
 
   // ---- Looking around ----
+
+  /** How much families elsewhere want to move here, 0 to about 1. */
+  appeal(totals: Totals): number {
+    const jobs = totals.openJobs / Math.max(4, (totals.workers + totals.jobless) * 0.04);
+    return clamp(jobs, 0.08, 1) * clamp(1.4 - totals.unemployment * 5, 0.1, 1);
+  }
+
+  /** Rent for this building compared with the city's usual rent. */
+  quality(tile: number): number {
+    return [1, 0.86, 0.8][this.places.level[tile] - 1] ?? 1;
+  }
 
   isOpen(tile: number): boolean {
     return this.places.level[tile] > 0;

@@ -31,6 +31,7 @@
     </aside>
 
     <nav id="menu" aria-label="Game">
+      <button type="button" class="card" id="open-budget">Budget</button>
       <button type="button" class="card" id="open-cities">Cities</button>
       <button type="button" class="card" id="open-help">Help</button>
     </nav>
@@ -44,13 +45,20 @@
       <div class="card" id="toolbar" role="toolbar" aria-label="Building tools"></div>
     </footer>
 
+    <dialog id="ending" aria-labelledby="ending-title">
+      <h2 id="ending-title"></h2>
+      <div id="ending-body"></div>
+      <form method="dialog" id="ending-actions"></form>
+    </dialog>
+
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
       <p>You are the mayor of a small town. Draw roads, then mark land beside them for homes, shops, and industry.</p>
       <dl>
         <dt>Build</dt><dd>Pick a tool, then drag on the map. Let go to build, or press <kbd>Esc</kbd> to cancel.</dd>
-        <dt>Pick a tool</dt><dd><kbd>1</kbd> to <kbd>6</kbd></dd>
-        <dt>Time</dt><dd>Tap <kbd>Space</kbd> to pause or go. Pick a speed at the top of the screen.</dd>
+        <dt>Pick a tool</dt><dd><kbd>1</kbd> to <kbd>9</kbd>. Fire, police, clinics, and schools open at 250 people.</dd>
+        <dt>Time</dt><dd>Tap <kbd>Space</kbd> to pause or go. Pick a speed at the top of the screen. Each day stands for one month, so 12 days make a year.</dd>
+        <dt>Money</dt><dd>Open <b>Budget</b> to set taxes, department budgets, and loans. Six days in a row below -$20,000 ends the game.</dd>
         <dt>Meet people</dt><dd>With the Look tool, click a person, a car, or a building.</dd>
         <dt>Undo</dt><dd><kbd>⌘ Z</kbd> or <kbd>Ctrl Z</kbd></dd>
         <dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, the arrow keys, or hold <kbd>Space</kbd> and drag</dd>

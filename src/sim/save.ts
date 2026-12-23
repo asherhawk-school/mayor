@@ -1,5 +1,6 @@
 import { copyCity, type City } from './city.ts';
 import { MAX_HOUSEHOLDS, MAX_PEOPLE } from './people.ts';
+import type { WorldState } from './state.ts';
 import { BUILT_COUNT, TERRAIN_COUNT, isService } from './tiles.ts';
 import { World } from './world.ts';
 
@@ -93,7 +94,7 @@ export function unpackWorld(save: WorldSave): World {
   w.households.recount();
   scatter(w.places, save.places.columns, save.places.tiles);
   w.places.changed();
-  Object.assign(w.state, structuredClone(save.state));
+  Object.assign(w.state, structuredClone(save.state) as Partial<WorldState>);
   w.afterLoad();
   return w;
 }

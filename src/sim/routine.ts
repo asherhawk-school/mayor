@@ -29,7 +29,9 @@ function bedTime(w: World, r: number): number {
 export function planShifts(w: World, r: number): void {
   const { people } = w;
   if (people.work[r] !== -1) people.shiftAt[r] = nextAt(w.step + 6, dutyTime(w, r));
-  people.bedAt[r] = nextAt(w.step + 12, bedTime(w, r));
+  // Changing jobs can move bedtime to the next night, but nobody stays up much longer than a normal day.
+  const latest = Math.max(w.step + 6, people.lastSlept[r] + residents.latestBedSteps);
+  people.bedAt[r] = Math.min(latest, nextAt(w.step + 12, bedTime(w, r)));
 }
 
 /** Where they sleep. People with no home sleep in a park or by the road. */
@@ -119,7 +121,7 @@ function goOut(w: World, r: number): boolean {
 }
 
 /** People keep going back to the same nearby place, and look again if it closes. */
-function favorite(w: World, r: number, list: Int32Array, kind: number): number {
+export function favorite(w: World, r: number, list: Int32Array, kind: number): number {
   const { places, dice } = w;
   if (list[r] !== -1 && places.kind[list[r]] === kind && places.level[list[r]] > 0 && !dice.chance(0.02)) return list[r];
   list[r] = w.nearby(places.of(kind), homeOf(w, r), 10);
