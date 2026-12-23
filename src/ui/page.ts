@@ -41,7 +41,8 @@ export function showNotice(text: string, tone: 'good' | 'bad' = 'good'): void {
   notice.textContent = text;
   notice.className = tone;
   byId('notices').replaceChildren(notice);
-  setTimeout(() => notice.remove(), tone === 'bad' ? 6000 : 2600);
+  // Long enough to read.
+  setTimeout(() => notice.remove(), Math.max(tone === 'bad' ? 6000 : 2600, text.length * 75));
 }
 
 /** Opens a long window at its heading. Left alone, the browser scrolls down to the first button, which is at the bottom. */

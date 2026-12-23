@@ -4,7 +4,7 @@ import { Terrain } from './tiles.ts';
 import { builtBy, planStroke, unlocksAt, type Stroke } from './stroke.ts';
 
 /** Enough to put back exactly what an edit changed. */
-interface Edit {
+export interface Edit {
   tiles: number[];
   builtBefore: Uint8Array;
   terrainBefore: Uint8Array;
@@ -56,6 +56,16 @@ export class CitySim {
     }
     city.money -= plan.cost;
     return { ok: true, tiles: plan.tiles, cost: plan.cost };
+  }
+
+  /** Every edit that can still be undone, oldest first. */
+  get history(): readonly Edit[] {
+    return this.edits;
+  }
+
+  /** Brings back the edits of a saved city. */
+  recall(edits: Edit[]): void {
+    this.edits.splice(0, Infinity, ...edits);
   }
 
   /** After this, nothing before now can be undone. */

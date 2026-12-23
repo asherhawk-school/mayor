@@ -144,14 +144,13 @@ All prices are in `src/config/balance.ts`.
 - A road that meets water or a hill tries its other corner first. With no dry way around, it bridges the water. A hill stops it.
 - Zones can be drawn away from roads, but nothing is built there until a road touches them.
 - Parks and stations have to be removed before anything else can go in their place.
-- Undo gives back the full cost and brings back cleared trees. It goes back 200 edits.
+- Undo gives back the full cost and brings back cleared trees. It goes back 200 edits within one game day, and still works after a reload.
+- A city open in two tabs would be saved over by whichever tab saved last. So the second tab gets its own copy, which is only saved once it is changed.
 - Each city has its own autosave, written after every change. The 10 newest are kept. Named copies are never deleted automatically.
 - Saves hold the land itself, not just the seed, so changing the map generator later will not change old cities.
 
 ## Known bugs and limits
 
-- Undo history is not saved, so it is empty after a reload.
-- The same city open in two tabs shares one autosave. The last tab to change something wins.
 - Touch controls were tested with real multi-finger touches in Chrome pretending to be a phone and a tablet, not on a real one.
 - Shadows cost about 2 ms a frame. On a device that runs below 45 fps, the game tries turning them off and keeps them off if that helps. People and cars cast none.
 - Weather is only for looks. Street lights are not: cutting the roads budget darkens some, and crime rises.

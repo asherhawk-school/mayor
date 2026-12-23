@@ -1,6 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
 import type { City } from './city.ts';
-import { CitySim, type StrokeResult } from './citySim.ts';
+import { CitySim, type Edit, type StrokeResult } from './citySim.ts';
 import { clamp, closeDay, countUp, note, type Totals } from './economy.ts';
 import { newRival, politics } from './elections.ts';
 import { growDay } from './growth.ts';
@@ -27,11 +27,18 @@ import type { TripLog } from './trips.ts';
 
 const OVER: StrokeResult = { ok: false, reason: 'over' };
 
-interface Demolished {
+export interface Demolished {
   tile: number;
   facts: Record<string, number>;
   households: number[];
   workers: number[];
+}
+
+/** What undo needs, as plain data. The two lists line up. */
+export interface UndoHistory {
+  lastEditStep: number;
+  edits: Edit[];
+  knockedDown: Demolished[][];
 }
 
 /** A whole running city: the map, everyone in it, and the clock. It has no graphics and no timers. */
@@ -91,6 +98,19 @@ export class World {
   get undoCount(): number {
     this.forgetOldEdits();
     return this.builder.undoCount;
+  }
+
+  /** Undo is saved with the city, so it still works after a reload. */
+  get undoHistory(): UndoHistory {
+    this.forgetOldEdits();
+    return { lastEditStep: this.lastEditStep, edits: [...this.builder.history], knockedDown: [...this.knockedDown] };
+  }
+
+  recallUndo({ lastEditStep, edits, knockedDown }: UndoHistory): void {
+    if (edits.length !== knockedDown.length) return;
+    this.lastEditStep = lastEditStep;
+    this.builder.recall(edits);
+    this.knockedDown.splice(0, Infinity, ...knockedDown);
   }
 
   /** Moves the city forward 10 minutes. */

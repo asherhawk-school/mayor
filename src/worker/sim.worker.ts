@@ -1,3 +1,4 @@
+import { claimCity } from './cityLock.ts';
 import type { FromSim, ToSim } from './protocol.ts';
 import { SaveStore } from './saveStore.ts';
 import { SimHost } from './simHost.ts';
@@ -7,7 +8,7 @@ const scope = self as unknown as {
   onmessage: ((event: MessageEvent<ToSim>) => void) | null;
 };
 
-const host = new SimHost((message) => scope.postMessage(message), () => SaveStore.open());
+const host = new SimHost((message) => scope.postMessage(message), () => SaveStore.open(), claimCity);
 scope.onmessage = (event) => void host.receive(event.data);
 
 let last = performance.now();

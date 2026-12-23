@@ -2,7 +2,7 @@ import { copyCity, type City } from './city.ts';
 import { MAX_HOUSEHOLDS, MAX_PEOPLE } from './people.ts';
 import type { WorldState } from './state.ts';
 import { BUILT_COUNT, TERRAIN_COUNT, isService } from './tiles.ts';
-import { World } from './world.ts';
+import { World, type UndoHistory } from './world.ts';
 
 /** Raise this whenever the shape of a save changes, and teach `readSave` to upgrade the old shape. */
 export const SAVE_VERSION = 2;
@@ -20,6 +20,8 @@ export interface WorldSave {
   places: { tiles: Uint16Array; columns: Columns };
   /** Everything else the simulation keeps, as plain values. */
   state: unknown;
+  /** Missing from saves made before undo was kept. */
+  undo?: UndoHistory;
 }
 
 /** What the list of cities shows. Stored apart from the city, so listing never loads a whole city. */
@@ -69,6 +71,7 @@ export function packWorld(w: World): WorldSave {
     households: { top: w.households.top, columns: trim(w.households, w.households.top, MAX_HOUSEHOLDS) },
     places: { tiles, columns: gather(w.places, tiles) },
     state: structuredClone(w.state),
+    undo: structuredClone(w.undoHistory),
   };
 }
 
@@ -96,6 +99,7 @@ export function unpackWorld(save: WorldSave): World {
   w.places.changed();
   Object.assign(w.state, structuredClone(save.state) as Partial<WorldState>);
   w.afterLoad();
+  if (save.undo) w.recallUndo(structuredClone(save.undo));
   return w;
 }
 

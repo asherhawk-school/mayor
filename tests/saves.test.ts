@@ -5,19 +5,33 @@ import { copyCity, createCity, type City } from '../src/sim/city.ts';
 import { createRng } from '../src/sim/rng.ts';
 import { SAVE_VERSION, makeSave, packWorld, readSave, type AnySave, type SaveRecord } from '../src/sim/save.ts';
 import { foundTown } from '../src/sim/town.ts';
+import type { Claim } from '../src/worker/cityLock.ts';
 import type { FromSim, ToSim } from '../src/worker/protocol.ts';
 import { SaveStore } from '../src/worker/saveStore.ts';
 import { SimHost } from '../src/worker/simHost.ts';
 import { randomStroke, sameCity, sameData, stroke } from './helpers.ts';
 
 let browser: IDBFactory;
+/** Cities being played, shared by every open tab, as in a real browser. */
+let held: Set<string>;
+
+const claim: Claim = (id) => {
+  if (held.has(id)) return Promise.resolve(null);
+  held.add(id);
+  return Promise.resolve(() => void held.delete(id));
+};
+
+/** What the browser does when a page closes or reloads. */
+const closeAllTabs = () => held.clear();
 
 beforeEach(() => {
   browser = new IDBFactory();
+  held = new Set();
 });
 
 /** Opens the game the way a page load does, and keeps a copy of the city the way the page does. */
-async function openPage(newSeed = 5) {
+async function openPage(newSeed = 5, isReload = true) {
+  if (isReload) closeAllTabs();
   const messages: FromSim[] = [];
   const page = { city: null as unknown as City, cityKey: 0, messages };
   const host = new SimHost(
@@ -36,6 +50,7 @@ async function openPage(newSeed = 5) {
       }
     },
     () => SaveStore.open(browser),
+    claim,
   );
   const send = async (message: ToSim) => {
     await host.receive(message);
@@ -243,4 +258,90 @@ it('never saves a speed test', async () => {
   await host.settled();
   expect(messages[0].type).toBe('city');
   expect(await (await SaveStore.open(browser)).list()).toEqual([]);
+});
+
+describe('undo after a reload', () => {
+  it('takes back the same edits, with their money, trees, and the people who lost their homes', async () => {
+    const first = await openPage(12);
+    const { cityKey } = first.page;
+    const before = copyCity(first.page.city);
+    const people = first.host.world.people;
+    const homeless = () => [...first.host.world.households.home].filter((home, h) => home === -1 && first.host.world.households.alive[h]).length;
+    const start = homeless();
+    await first.send({ type: 'stroke', cityKey, stroke: stroke('road', 60, 74, 68, 74) });
+    // Straight through the houses.
+    await first.send({ type: 'stroke', cityKey, stroke: stroke('remove', 55, 60, 63, 66) });
+    expect(homeless()).toBeGreaterThan(start);
+    expect(people.count).toBeGreaterThan(0);
+
+    const second = await openPage(777);
+    expect(second.last('tick')?.undoCount).toBe(2);
+    await second.send({ type: 'undo', cityKey: second.page.cityKey });
+    await second.send({ type: 'undo', cityKey: second.page.cityKey });
+    expect(second.last('tick')?.undoCount).toBe(0);
+    expect(sameCity(second.page.city, before)).toBe(true);
+    const { households } = second.host.world;
+    expect([...households.home].filter((home, h) => home === -1 && households.alive[h])).toHaveLength(start);
+  });
+
+  it('still opens saves from before undo was kept', () => {
+    const world = foundTown(3);
+    world.apply(stroke('road', 60, 74, 68, 74));
+    const record = makeSave(world, { id: 'old', kind: 'auto', name: 'Old', savedAt: 1 });
+    delete record.world.undo;
+    const opened = readSave(record);
+    expect(opened.undoCount).toBe(0);
+    expect(sameCity(opened.city, world.city)).toBe(true);
+  });
+});
+
+describe('two tabs', () => {
+  it('give the second tab its own copy, so neither saves over the other', async () => {
+    const one = await openPage(12);
+    await one.send({ type: 'stroke', cityKey: one.page.cityKey, stroke: stroke('road', 60, 74, 68, 74) });
+    const two = await openPage(777, false);
+    expect(two.page.city.name).toBe(`${one.page.city.name} (copy)`);
+    expect(two.last('notice')?.text).toContain('open in another tab');
+
+    // Only looking leaves nothing behind.
+    await two.send({ type: 'save-now' });
+    await two.send({ type: 'list-saves' });
+    expect(two.last('saves')?.saves).toHaveLength(1);
+
+    await two.send({ type: 'stroke', cityKey: two.page.cityKey, stroke: stroke('homes', 60, 76, 66, 78) });
+    await one.send({ type: 'stroke', cityKey: one.page.cityKey, stroke: stroke('shops', 70, 76, 74, 78) });
+    await two.send({ type: 'list-saves' });
+    const saves = two.last('saves')!.saves;
+    expect(saves).toHaveLength(2);
+    const store = await SaveStore.open(browser);
+    for (const tab of [one, two]) {
+      const id = saves.find(({ name }) => name === tab.page.city.name)!.id;
+      expect(sameCity(readSave((await store.get(id))!).city, tab.page.city)).toBe(true);
+    }
+  });
+
+  it('will not delete a city another tab is playing', async () => {
+    const one = await openPage(12);
+    const two = await openPage(777, false);
+    await two.send({ type: 'list-saves' });
+    await two.send({ type: 'delete-save', id: two.last('saves')!.saves[0].id });
+    expect(two.last('notice')?.text).toContain('cannot be deleted');
+    await one.send({ type: 'list-saves' });
+    expect(one.last('saves')?.saves).toHaveLength(1);
+  });
+
+  it('let a city go when a different one is opened', async () => {
+    const one = await openPage(12);
+    const name = one.page.city.name;
+    await one.send({ type: 'new-city', seed: 4, name: 'Elsewhere' });
+    expect(held.size).toBe(1);
+    const two = await openPage(777, false);
+    await two.send({ type: 'list-saves' });
+    await two.send({ type: 'load', id: two.last('saves')!.saves.find((save) => save.name === name)!.id });
+    expect(two.page.city.name).toBe(name);
+    // Opening the city that is already open here is not another tab.
+    await two.send({ type: 'list-saves' });
+    await two.send({ type: 'load', id: two.last('saves')!.openId });
+    expect(two.page.city.name).toBe(name);
+  });
 });

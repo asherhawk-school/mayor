@@ -13,8 +13,12 @@ import { fillCity } from '../sim/stress.ts';
 import { foundTown, layOutTown } from '../sim/town.ts';
 import { TripLog } from '../sim/trips.ts';
 import { World } from '../sim/world.ts';
+import type { Claim, Release } from './cityLock.ts';
 import type { FromSim, PanelRequest, PlaceChanges, ToSim } from './protocol.ts';
 import type { SaveStore } from './saveStore.ts';
+
+/** How long to wait for another tab to let go of a city. After a reload, the old page needs a moment. */
+const PATIENCE = 1500;
 
 const STEPS_PER_SECOND = (24 * 60) / BALANCE.time.minutesPerStep / BALANCE.time.secondsPerDay;
 
@@ -26,6 +30,9 @@ export class SimHost {
   world!: World;
   private readonly post: (message: FromSim) => void;
   private readonly openStore: () => Promise<SaveStore>;
+  private readonly claim: Claim;
+  /** Gives up this tab's hold on the open city. */
+  private release: Release | null = null;
   /** Null when this browser will not let us save, or in a stress test. */
   private store: SaveStore | null = null;
   private cityKey = 0;
@@ -48,6 +55,8 @@ export class SimHost {
   /** Where the open city autosaves. */
   private autosaveId = '';
   private changed = false;
+  /** A copy made because another tab has the city. It is not saved until the player does something with it. */
+  private isUntouchedCopy = false;
   /** True until old autosaves have been cleared out to make room for a newly opened city. */
   private needsTidying = false;
   private autosaving: Promise<void> | null = null;
@@ -55,9 +64,10 @@ export class SimHost {
 
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(post: (message: FromSim) => void, openStore: () => Promise<SaveStore>) {
+  constructor(post: (message: FromSim) => void, openStore: () => Promise<SaveStore>, claim: Claim = () => Promise.resolve(() => {})) {
     this.post = post;
     this.openStore = openStore;
+    this.claim = claim;
   }
 
   /** Handles messages strictly in order. */
@@ -101,8 +111,7 @@ export class SimHost {
       case 'start':
         return this.start(message.newSeed, message.stress);
       case 'new-city':
-        await this.finishAutosave();
-        return this.open(foundTown(message.seed, message.name), newAutosaveId(), true);
+        return this.openNew(foundTown(message.seed, message.name), true);
       case 'speed':
         this.speed = message.speed;
         return;
@@ -144,22 +153,22 @@ export class SimHost {
         return this.listSaves();
       }
       case 'save-now':
-        return this.autosave();
+        // Only looking at a copy should not add it to the list of cities.
+        return this.isUntouchedCopy ? undefined : this.autosave();
       case 'list-saves':
         return this.listSaves();
       case 'load': {
-        const record = await this.storeOrThrow().get(message.id);
-        if (!record) throw new Error('That save no longer exists.');
-        const world = readSave(record);
-        await this.finishAutosave();
-        // A named save is a snapshot: playing on from it gets its own autosave, so the snapshot stays as it was.
-        this.open(world, record.kind === 'auto' ? record.id : newAutosaveId(), false);
+        await this.openSaved(this.storeOrThrow(), message.id);
         return this.listSaves();
       }
-      case 'delete-save':
+      case 'delete-save': {
         if (message.id === this.autosaveId) throw new Error('This is the city you are playing, so it cannot be deleted.');
+        const release = await this.claim(message.id, 100);
+        if (!release) throw new Error('That city is open in another tab, so it cannot be deleted.');
         await this.storeOrThrow().delete(message.id);
+        release();
         return this.listSaves();
+      }
     }
   }
 
@@ -179,19 +188,58 @@ export class SimHost {
     try {
       this.store = await this.openStore();
       const latest = (await this.store.list()).find((save) => save.kind === 'auto');
-      if (latest) {
-        const record = await this.store.get(latest.id);
-        if (record) return this.open(readSave(record), record.id, false);
-      }
+      if (latest) return await this.openSaved(this.store, latest.id);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       this.post({ type: 'notice', tone: 'bad', text: `Could not open your last city. ${why}` });
     }
-    this.open(foundTown(newSeed), newAutosaveId(), true);
+    await this.openNew(foundTown(newSeed), true);
   }
 
-  private open(world: World, autosaveId: string, isNew: boolean): void {
+  /** Starts a new autosave for this city, and a new hold on it. */
+  private async openNew(world: World, isNew: boolean, isCopy = false): Promise<void> {
+    const id = newAutosaveId();
+    const release = await this.claim(id, PATIENCE);
+    await this.finishAutosave();
+    this.hold(release);
+    this.open(world, id, isNew, isCopy);
+  }
+
+  /** Opens a save. If another tab is playing the same city, this tab gets a copy of its own. */
+  private async openSaved(store: SaveStore, id: string): Promise<void> {
+    if (id === this.autosaveId) await this.finishAutosave();
+    const isMine = id === this.autosaveId && this.release !== null;
+    // Claimed before it is read, so another tab cannot change it in between.
+    const release = isMine ? this.release : await this.claim(id, PATIENCE);
+    let kept = isMine;
+    try {
+      const record = await store.get(id);
+      if (!record) throw new Error('That save no longer exists.');
+      const world = readSave(record);
+      // A named save is a snapshot: playing on from it gets its own autosave, so the snapshot stays as it was.
+      if (record.kind === 'manual') return await this.openNew(world, false);
+      if (release) {
+        await this.finishAutosave();
+        if (!isMine) this.hold(release);
+        kept = true;
+        return this.open(world, id, false);
+      }
+      world.city.name = `${world.city.name.replace(/ \(copy\)$/, '')} (copy)`;
+      await this.openNew(world, false, true);
+      this.post({ type: 'notice', tone: 'good', text: 'This city is open in another tab, so this tab has its own copy. Changes here stay in the copy.' });
+    } finally {
+      if (!kept) release?.();
+    }
+  }
+
+  private hold(release: Release | null): void {
+    this.release?.();
+    this.release = release;
+  }
+
+  private open(world: World, autosaveId: string, isNew: boolean, isCopy = false): void {
     this.world = world;
+    this.isUntouchedCopy = isCopy;
     world.trips = new TripLog();
     this.autosaveId = autosaveId;
     this.cityKey++;
@@ -210,7 +258,7 @@ export class SimHost {
     this.tick();
     // A city that was lost shows its results again. Bankruptcy is told by the tick.
     if (world.state.over === 'voted out') this.post({ type: 'election', result: world.state.elections.at(-1)! });
-    this.autosave();
+    if (!isCopy) this.autosave();
   }
 
   private tilesChanged(tiles: number[]): void {
@@ -318,6 +366,7 @@ export class SimHost {
    */
   private autosave(): void {
     this.changed = true;
+    this.isUntouchedCopy = false;
     this.sinceSave = 0;
     if (this.autosaving) return;
     if (!this.store) {
