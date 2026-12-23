@@ -1,0 +1,50 @@
+/** Camera, color, and save settings. These change how the game looks and feels, not how it plays. */
+export const CAMERA = {
+  fov: 45,
+  minDistance: 9,
+  maxDistance: 165,
+  startDistance: 58,
+  /** Radians above the horizon. */
+  minPitch: 0.56,
+  maxPitch: 1.45,
+  startPitch: 0.86,
+  startYaw: Math.PI / 4,
+  /** Higher settles faster. */
+  smoothing: 14,
+  /** Keyboard pan, in view-distances per second. */
+  panSpeed: 0.85,
+  /** Radians per second. */
+  turnSpeed: 1.7,
+  /** Radians per pixel dragged. */
+  dragTurn: 0.0055,
+  zoomPerPixel: 0.0016,
+  pinchZoomPerPixel: 0.012,
+  keyZoomPerSecond: 1.6,
+} as const;
+
+export const COLORS = {
+  desk: 0xded6c4,
+  grass: 0xa7ba86,
+  forestFloor: 0x8fa974,
+  shore: 0xd9cda3,
+  lakeBed: 0x6f9aa6,
+  water: 0x4f93ad,
+  hillLow: 0xa39b82,
+  hillHigh: 0xd8d3c6,
+  earth: 0x8a7558,
+  tree: 0x4e7d52,
+  trunk: 0x7a5d43,
+  road: 0x454b50,
+  roadLine: 0xe9e4d2,
+  homes: 0xf2b134,
+  shops: 0x2f7fc1,
+  industry: 0x9a4f86,
+  remove: 0xfaf6ea,
+  blocked: 0xd3372b,
+  grid: 0x2c3b33,
+} as const;
+
+export const SAVES = {
+  /** Oldest autosaves beyond this many cities are deleted. Named saves are never deleted for you. */
+  maxAutosaves: 10,
+} as const;
