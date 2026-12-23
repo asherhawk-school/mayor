@@ -1,6 +1,10 @@
 import { BALANCE } from '../config/balance.ts';
 import { book, borrowLimit, clamp } from './economy.ts';
+import type { LawId } from '../config/laws.ts';
+import { changeLaw } from './laws.ts';
+import { makePromise, type PromiseKind } from './promises.ts';
 import type { Department } from './state.ts';
+import { Built } from './tiles.ts';
 import type { World } from './world.ts';
 
 const { money } = BALANCE;
@@ -9,6 +13,8 @@ const { money } = BALANCE;
 export type Action =
   | { do: 'tax'; which: 'incomeTax' | 'businessTax'; rate: number }
   | { do: 'fund'; department: Department; level: number }
+  | { do: 'law'; id: LawId; on: boolean; areas: number[] | null }
+  | { do: 'promise'; kind: PromiseKind; days: number }
   | { do: 'borrow'; amount: number }
   | { do: 'repay'; amount: number };
 
@@ -26,6 +32,16 @@ export function perform(w: World, action: Action): string | null {
       if (!Number.isFinite(action.level) || !(action.department in state.money.funding)) return 'That is not a budget.';
       state.money.funding[action.department] = clamp(Math.round(action.level * 100) / 100, money.minFunding, money.maxFunding);
       return null;
+    case 'law': {
+      if (state.peak < BALANCE.unlockAt.laws) return `You can pass laws once ${BALANCE.unlockAt.laws.toLocaleString('en-US')} people live here.`;
+      if (action.areas !== null && state.peak < BALANCE.unlockAt.areaLaws) return `Laws for single neighborhoods come at ${BALANCE.unlockAt.areaLaws.toLocaleString('en-US')} people.`;
+      if (action.id === 'freeBuses' && action.on && w.places.of(Built.BusStop).length === 0) return 'Build a bus stop first.';
+      const areas = action.areas?.length === 0 ? null : action.areas;
+      changeLaw(w, action.id, action.on && action.areas?.length !== 0, areas);
+      return null;
+    }
+    case 'promise':
+      return makePromise(w, action.kind, action.days);
     case 'borrow': {
       const amount = Math.round(action.amount);
       if (!(amount > 0)) return 'Choose an amount to borrow.';

@@ -63,9 +63,20 @@ Open http://localhost:5173/?stress for the speed test: every tile that can be bu
 | The why panel adds up to the real score for every resident | Pass. `tests/mood.test.ts` checks everyone in a town of 600, to a tenth of a point. |
 | A friend can explain why they lost an election | Partly checked. The results screen lists the biggest real reasons, and a test proves they match what went wrong. No real friend has tried it yet. |
 
+### Stage 5: Mayor powers
+- [x] Twelve laws, for the whole city or for single neighborhoods
+- [x] Budgets for police, fire, clinics, schools, parks, and roads
+- [x] Speeches with a promise and a deadline, tracked and remembered
+- [x] Bus stops, fares, and riders
+
+| Done when | Result |
+|---|---|
+| No law is simply good or bad for everyone | Pass. `tests/laws.test.ts` measures all twelve in two towns. Each one helps at least 2% of people and hurts at least 2%. |
+| A broken promise visibly changes votes | Pass. The same city loses more than 8 points of the vote when one promise is broken. |
+
 ## Next
 
-Stage 5: Mayor powers.
+Stage 6: Trouble.
 
 ## Choices the plan left open
 

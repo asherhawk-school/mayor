@@ -1,17 +1,23 @@
 import type { Action } from '../sim/actions.ts';
 import type { City } from '../sim/city.ts';
+import type { CityHallReport } from '../sim/cityHall.ts';
 import type { PersonDetail, PlaceDetail } from '../sim/describe.ts';
 import type { ElectionResult } from '../sim/elections.ts';
 import type { BudgetReport, MoodReport, OverlayKind } from '../sim/reports.ts';
 import type { SaveInfo } from '../sim/save.ts';
-import type { WorldState } from '../sim/state.ts';
+import type { NewsItem, WorldState } from '../sim/state.ts';
 import type { Stroke } from '../sim/stroke.ts';
 import type { TripBatch } from '../sim/trips.ts';
 
 /** What the side panel is showing. The simulation keeps sending fresh details while it is open. */
-export type PanelRequest = { kind: 'person'; id: number } | { kind: 'place'; tile: number } | { kind: 'budget' } | { kind: 'mood' };
+export type PanelRequest = { kind: 'person'; id: number } | { kind: 'place'; tile: number } | { kind: 'budget' } | { kind: 'mood' } | { kind: 'hall' };
 
-export type PanelData = { kind: 'person'; person: PersonDetail } | { kind: 'place'; place: PlaceDetail } | { kind: 'budget'; budget: BudgetReport } | { kind: 'mood'; mood: MoodReport };
+export type PanelData =
+  | { kind: 'person'; person: PersonDetail }
+  | { kind: 'place'; place: PlaceDetail }
+  | { kind: 'budget'; budget: BudgetReport }
+  | { kind: 'mood'; mood: MoodReport }
+  | { kind: 'hall'; hall: CityHallReport };
 
 /** Messages from the page to the simulation. */
 export type ToSim =
@@ -63,6 +69,7 @@ export type FromSim =
   | { type: 'refused'; reason: 'blocked' | 'money' | 'locked'; shortBy: number }
   | { type: 'panel'; data: PanelData }
   | { type: 'overlay'; kind: OverlayKind; values: Uint8Array }
+  | { type: 'news'; items: NewsItem[] }
   | { type: 'election'; result: ElectionResult }
   /** The city reached the size that wins the game. */
   | { type: 'goal' }

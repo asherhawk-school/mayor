@@ -33,10 +33,13 @@
 
     <nav id="menu" aria-label="Game">
       <button type="button" class="card" id="open-mood">Mood</button>
+      <button type="button" class="card" id="open-hall">City Hall</button>
       <button type="button" class="card" id="open-budget">Budget</button>
       <button type="button" class="card" id="open-cities">Cities</button>
       <button type="button" class="card" id="open-help">Help</button>
     </nav>
+
+    <ul id="news" aria-label="News" aria-live="polite"></ul>
 
     <section id="legend" class="card" aria-label="Map view" hidden>
       <b id="legend-title"></b>
@@ -64,11 +67,12 @@
       <p>You are the mayor of a small town. Grow it to 5,000 people without being voted out. Draw roads, then mark land beside them for homes, shops, and industry. People move in when there are jobs, homes, and a reason to be happy.</p>
       <dl>
         <dt>Build</dt><dd>Pick a tool, then drag on the map. Let go to build, or press <kbd>Esc</kbd> to cancel.</dd>
-        <dt>Pick a tool</dt><dd><kbd>1</kbd> to <kbd>9</kbd>. Fire, police, clinics, and schools open at 250 people.</dd>
+        <dt>Pick a tool</dt><dd><kbd>1</kbd> to <kbd>9</kbd>. Fire, police, clinics, and schools open at 250 people, and buses at 1,000.</dd>
         <dt>Time</dt><dd>Tap <kbd>Space</kbd> to pause or go. Pick a speed at the top of the screen. Each day stands for one month, so 12 days make a year.</dd>
         <dt>Money</dt><dd>Open <b>Budget</b> to set taxes, department budgets, and loans. Six days in a row below -$20,000 ends the game.</dd>
         <dt>Meet people</dt><dd>With the Look tool, click a person, a car, or a building. Each person shows exactly why they feel the way they do.</dd>
         <dt>Elections</dt><dd>There is one every four years, which is 48 days. Open <b>Mood</b> to see what bothers people and how the vote looks.</dd>
+        <dt>City Hall</dt><dd>Give speeches with a promise and a deadline. People remember if you keep it. Laws open at 1,000 people, and each one helps some people and hurts others.</dd>
         <dt>Undo</dt><dd><kbd>⌘ Z</kbd> or <kbd>Ctrl Z</kbd></dd>
         <dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, the arrow keys, or hold <kbd>Space</kbd> and drag</dd>
         <dt>Turn and tilt</dt><dd><kbd>Q</kbd> <kbd>E</kbd> and <kbd>R</kbd> <kbd>F</kbd>, or drag with the right button</dd>

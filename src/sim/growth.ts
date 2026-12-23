@@ -33,7 +33,7 @@ export function climate(w: World): number {
 /** 0 when rent is too low to pay for a new home, rising to 1.3 when it is high. */
 function worthBuilding(w: World): number {
   const cost = rent.toBuild + rent.toBuildPerDoubling * Math.max(0, Math.log2(w.people.count / 125));
-  return clamp((w.state.rentLevel / cost - 0.9) * 5, 0, 1.3);
+  return clamp((w.state.rentLevel / cost - 0.9) * 5, 0, 1.3) * w.laws.builders();
 }
 
 function build(w: World, totals: Totals): void {

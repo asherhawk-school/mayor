@@ -69,6 +69,10 @@ export const BALANCE = {
     flowKept: 0.7,
     /** Share of remembered routes planned again each day. */
     replanPerDay: 0.05,
+    /** Buses: how close a stop must be, the wait, and how much room a rider takes on the road. */
+    busReach: 7,
+    busWait: 8,
+    busShare: 0.1,
     /** New routes worked out per step, so a rush hour cannot freeze the game. */
     routesPerStep: 60,
   },
@@ -182,6 +186,8 @@ export const BALANCE = {
     /** The latest anyone goes to bed, counted from when they last did. */
     latestBedSteps: 158,
     dayOffChance: 1 / 7,
+    /** Skill a school leaver gains for each extra 100% of school budget, or loses for each cut. */
+    schoolSkill: 0.3,
   },
 
   happinessWeights: {
@@ -212,6 +218,8 @@ export const BALANCE = {
     minutesPerRoadTile: 1.1,
     peoplePerStation: 1_300,
     /** Minutes to work. */
+    /** Points a parent loses when a child has no school. */
+    parentWorry: 2,
     shortTrip: 30,
     longTrip: 90,
     badJam: 18,
@@ -244,6 +252,9 @@ export const BALANCE = {
     ignored: -10,
     afterWin: 3,
     homeTornDown: -18,
+    /** Laws are remembered by the points of happiness they add or take, times this. */
+    lawMemory: 0.8,
+    mostLawMemory: 6,
     laidOff: -4,
     newPark: 4,
     newStation: 5,
@@ -252,6 +263,16 @@ export const BALANCE = {
     /** For each point of tax. */
     taxPoint: -1.6,
     taxCutPoint: 0.9,
+  },
+
+  promises: {
+    mostOpen: 3,
+    daysBetween: 6,
+    /** Deadlines to choose from, in days. */
+    lengths: [12, 24],
+    made: 3,
+    kept: 8,
+    broken: -12,
   },
 
   elections: {

@@ -1,9 +1,9 @@
 import { BALANCE } from '../config/balance.ts';
-import { clamp } from './economy.ts';
+import { clamp, incomeOf, wageAt } from './economy.ts';
 import { F, FACTORS, FACTOR_COUNT, NEEDS, NEED_OF, type FactorId } from './factors.ts';
 import { FAR, STATIONS } from './maps.ts';
 import { fadeMemories } from './memories.ts';
-import { FRIENDS } from './people.ts';
+import { By, FRIENDS } from './people.ts';
 import { homeOf } from './routine.ts';
 import type { World } from './world.ts';
 
@@ -34,8 +34,8 @@ export function targets(w: World, r: number, out: Float32Array): void {
   } else {
     out[F.rent] = clamp((rentShare(w, h) - mood.fairRent) * mood.pointsPerRentShare, 0, MOST[F.rent]);
     out[F.crowding] = between(households.size[h], 3.5, 5) * MOST[F.crowding];
-    out[F.noise] = between(maps.noise[home], 0, 3) * MOST[F.noise];
-    out[F.repairs] = w.repairs(home) * MOST[F.repairs];
+    out[F.noise] = between(w.laws.noise(home), 0, 3) * MOST[F.noise];
+    out[F.repairs] = w.laws.badRepairs(home) * MOST[F.repairs];
   }
 
   // Job and money
@@ -43,28 +43,32 @@ export function targets(w: World, r: number, out: Float32Array): void {
     if (!people.isRetired(r)) {
       if (work === -1) out[F.noJob] = MOST[F.noJob];
       else {
-        out[F.lowPay] = between(-people.wage[r], -mood.fairPay, -mood.poorPay) * MOST[F.lowPay];
-        out[F.taxes] = between(state.money.incomeTax, mood.fairTax, money.maxTax) * MOST[F.taxes];
+        out[F.lowPay] = between(-wageAt(w, r, work), -mood.fairPay, -mood.poorPay) * MOST[F.lowPay];
+        out[F.taxes] = between(w.laws.taxRate(r), mood.fairTax, money.maxTax) * MOST[F.taxes];
       }
     }
     out[F.broke] = between(-households.savings[h], -150, 150) * MOST[F.broke];
-  } else if (work === -1 && people.age[r] >= residents.schoolAge) {
-    out[F.noSchool] = MOST[F.noSchool] * w.cityPhase;
+    // Parents worry about their children's school.
+    let worry = 0;
+    for (let i = 0; i < households.size[h]; i++) worry = Math.max(worry, schoolTrouble(w, households.member(h, i)));
+    out[F.noSchool] = worry * mood.parentWorry;
+  } else {
+    out[F.noSchool] = schoolTrouble(w, r) * MOST[F.noSchool];
   }
 
   // Safety. A village looks after itself. A town expects stations.
   const at = homeOf(w, r);
   const phase = w.cityPhase;
-  out[F.crime] = maps.areaCrime[maps.areaOf(at)] * MOST[F.crime];
+  out[F.crime] = w.laws.crime(maps.areaOf(at)) * MOST[F.crime];
   for (const kind of ['fire', 'police', 'clinic'] as const) {
     out[F[kind]] = between(maps.minutesFor(kind, at), mood.goodMinutes, mood.goodMinutes + mood.slowMinutes) * MOST[F[kind]] * phase;
   }
 
   // Commute
   if (work !== -1) {
-    out[F.distance] = between(people.commute[r] - people.jam[r], mood.shortTrip, mood.longTrip) * MOST[F.distance];
-    out[F.jams] = between(people.jam[r], 0, mood.badJam) * MOST[F.jams];
-    out[F.parking] = w.parkingBother(r) * MOST[F.parking];
+    out[F.distance] = between(w.laws.trip(r), mood.shortTrip, mood.longTrip) * MOST[F.distance];
+    out[F.jams] = between(w.laws.jam(r), 0, mood.badJam) * MOST[F.jams];
+    out[F.parking] = w.laws.travelCost(r) * MOST[F.parking];
   }
 
   // Fun
@@ -73,35 +77,30 @@ export function targets(w: World, r: number, out: Float32Array): void {
   out[F.parks] = between(park === FAR ? FAR : park / Math.sqrt(parkMoney), mood.nearPark, mood.farPark) * MOST[F.parks];
   out[F.shops] = between(maps.shopDistance[at], mood.nearShop, mood.farShop) * MOST[F.shops];
   out[F.friends] = between(-people.friendCount(r), -2, 0) * MOST[F.friends];
-  out[F.quietNights] = w.quietNights(r) * MOST[F.quietNights];
-  out[F.patrols] = w.patrolBother(r) * MOST[F.patrols];
+  out[F.quietNights] = w.laws.dullNights(r) * MOST[F.quietNights];
+  out[F.patrols] = w.laws.stopped(r) * MOST[F.patrols];
 
   // Clean air
-  out[F.smoke] = between(maps.smoke[at], 0, mood.badSmoke) * MOST[F.smoke];
+  out[F.smoke] = between(w.laws.smoke(at), 0, mood.badSmoke) * MOST[F.smoke];
   const road = w.roads.access(at);
-  out[F.fumes] = road === -1 ? 0 : between(w.roads.busy[road], mood.quietRoad, mood.busyRoad) * MOST[F.fumes];
+  out[F.fumes] = road === -1 ? 0 : between(w.laws.fumes(at, w.roads.busy[road]), mood.quietRoad, mood.busyRoad) * MOST[F.fumes];
+}
+
+/** 1 for a child with no school to go to, and up to half that when the school is short of money. */
+function schoolTrouble(w: World, r: number): number {
+  const { people, state } = w;
+  if (people.isAdult(r) || people.age[r] < residents.schoolAge) return 0;
+  return (people.work[r] === -1 ? 1 : clamp(1 - state.money.funding.schools, 0, 0.5)) * w.cityPhase;
 }
 
 /** Rent as a share of what the family takes home, 0 to 2. */
 export function rentShare(w: World, h: number): number {
-  const { households, places } = w;
+  const { households } = w;
   const home = households.home[h];
   if (home === -1) return 0;
-  const income = households.income[h] > 0 ? households.income[h] : expectedIncome(w, h);
-  return Math.min(2, places.rent[home] / Math.max(1, income));
-}
-
-/** Used until a family has been here for a payday. */
-function expectedIncome(w: World, h: number): number {
-  const { people, households, state } = w;
   let income = 0;
-  for (let i = 0; i < households.size[h]; i++) {
-    const r = households.member(h, i);
-    if (people.isRetired(r)) income += BALANCE.economy.pension;
-    else if (people.wage[r] > 0) income += people.wage[r] * (1 - state.money.incomeTax);
-    else if (people.isAdult(r)) income += BALANCE.economy.benefit;
-  }
-  return income;
+  for (let i = 0; i < households.size[h]; i++) income += incomeOf(w, households.member(h, i));
+  return Math.min(2, w.laws.rent(home) / Math.max(1, income));
 }
 
 const goal = new Float32Array(FACTOR_COUNT);
@@ -215,7 +214,7 @@ export function explain(w: World, r: number): Why {
 }
 
 function factorText(w: World, r: number, id: FactorId): string {
-  const { people, households, maps, state } = w;
+  const { people, households, maps } = w;
   const h = people.household[r];
   const at = homeOf(w, r);
   const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -232,19 +231,20 @@ function factorText(w: World, r: number, id: FactorId): string {
     case 'crowding':
       return `${households.size[h]} people share one home`;
     case 'noise':
-      return 'Noise from shops at night';
+      return w.laws.at('fastPermits', at) ? 'Building noise near home' : 'Noise from shops at night';
     case 'repairs':
       return 'The landlord has stopped making repairs';
     case 'noJob':
       return people.work[r] === -1 ? 'Has no job' : 'Was out of work until recently';
     case 'lowPay':
-      return `Pay is only $${Math.round(people.wage[r])} a day`;
+      return people.work[r] === -1 ? 'Pay was low until recently' : `Pay is only $${Math.round(wageAt(w, r, people.work[r]))} a day`;
     case 'taxes':
-      return `Income tax takes ${percent(state.money.incomeTax)} of pay`;
+      return `Income tax takes ${percent(w.laws.taxRate(r))} of pay`;
     case 'broke':
       return households.savings[h] < 0 ? 'The family is in debt' : 'The family has almost no savings';
     case 'noSchool':
-      return people.work[r] === -1 ? 'Has no school to go to' : 'Missed school until recently';
+      if (people.isAdult(r)) return w.state.money.funding.schools < 1 ? 'Schools are short of money' : 'Their child needs a school';
+      return people.work[r] === -1 ? 'Has no school to go to' : 'School is short of money';
     case 'crime':
       return 'Crime near home';
     case 'fire':
@@ -254,11 +254,11 @@ function factorText(w: World, r: number, id: FactorId): string {
     case 'clinic':
       return minutes('clinic', 'A clinic', 'clinic');
     case 'distance':
-      return `${Math.round(people.commute[r] - people.jam[r])} minutes to ${people.isAdult(r) ? 'work' : 'school'}`;
+      return `${Math.round(w.laws.trip(r))} minutes to ${people.isAdult(r) ? 'work' : 'school'}`;
     case 'jams':
-      return `Traffic adds ${Math.round(people.jam[r])} minutes`;
+      return `Traffic adds ${Math.round(w.laws.jam(r))} minutes`;
     case 'parking':
-      return 'Pays to park';
+      return people.usual[r] === By.Bus ? 'Pays a bus fare' : 'Pays to park';
     case 'parks':
       return maps.parkDistance[at] === FAR ? 'No park anywhere near' : 'The closest park is too far to walk';
     case 'shops':
@@ -266,7 +266,7 @@ function factorText(w: World, r: number, id: FactorId): string {
     case 'friends':
       return people.friendCount(r) === 0 ? 'Has no friends here' : 'Has few friends here';
     case 'quietNights':
-      return 'Nothing is open at night';
+      return people.isAdult(r) ? 'Nothing is open at night' : 'Less time to play after school';
     case 'patrols':
       return 'Tired of being stopped by night patrols';
     case 'smoke':

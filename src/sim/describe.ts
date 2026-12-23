@@ -74,7 +74,7 @@ export function describePerson(w: World, r: number): PersonDetail {
     facts.push({ label: 'Trip there', value: `${Math.round(people.commute[r])} minutes` });
     if (isAdult) facts.push({ label: 'Pay', value: `$${Math.round(people.wage[r])} a day` });
   }
-  if (home !== -1) facts.push({ label: 'Family rent', value: `$${Math.round(w.places.rent[home])} a day` });
+  if (home !== -1) facts.push({ label: 'Family rent', value: `$${Math.round(w.laws.rent(home))} a day` });
   facts.push({ label: 'Family savings', value: money(households.savings[h]) });
   const family: PersonLink[] = [];
   for (let i = 0; i < households.size[h]; i++) {
@@ -168,7 +168,7 @@ export function describePlace(w: World, tile: number): PlaceDetail {
   if (!touchesRoad) about = 'No road touches this, so nobody can get in or out.';
   if (kind === Built.Homes) {
     facts.push({ label: 'Families', value: `${places.homesUsed[tile]} of ${places.units(tile)}` });
-    facts.push({ label: 'Rent', value: `$${Math.round(places.rent[tile])} a day` });
+    facts.push({ label: 'Rent', value: `$${Math.round(w.laws.rent(tile))} a day` });
     const living: PersonLink[] = [];
     for (let h = 0; h < households.top; h++) {
       if (!households.alive[h] || households.home[h] !== tile) continue;

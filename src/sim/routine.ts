@@ -154,12 +154,17 @@ export function setOff(w: World, r: number, to: number, purpose: number): boolea
   if (tiles <= (isAdult ? travel.walkTiles : travel.childWalkTiles)) {
     by = By.Foot;
     free = minutes = tiles * travel.walkMinutesPerTile;
+  } else if (takesBus(w, r, from, to)) {
+    by = By.Bus;
+    free = minutes = travel.busWait + tiles * travel.driveMinutesPerTile;
+    roads.addTraffic(route, travel.busShare);
   } else {
     free = tiles * travel.driveMinutesPerTile + travel.parkingMinutes;
     minutes = roads.minutes(route) + travel.parkingMinutes;
     roads.addTraffic(route, 1);
   }
   if (purpose === Doing.Work || purpose === Doing.School) {
+    people.usual[r] = by;
     people.commute[r] = minutes;
     people.jam[r] = Math.max(0, minutes - free);
   }
@@ -171,6 +176,13 @@ export function setOff(w: World, r: number, to: number, purpose: number): boolea
   people.next[r] = step + Math.max(1, Math.round(minutes / 10));
   w.trips?.add(r, by, step, people.next[r], from, route, a <= b, to);
   return true;
+}
+
+/** Needs a stop close to both ends. Free buses win over the people who would rather drive. */
+function takesBus(w: World, r: number, from: number, to: number): boolean {
+  const { stopDistance } = w.maps;
+  if (stopDistance[from] > travel.busReach || stopDistance[to] > travel.busReach) return false;
+  return r % 2 === 0 || w.laws.at('freeBuses', homeOf(w, r));
 }
 
 function arrive(w: World, r: number): void {

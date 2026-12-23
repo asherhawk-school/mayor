@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance.ts';
+import { LAWS } from '../config/laws.ts';
 import { FACTORS } from './factors.ts';
 import { MAX_MEMORIES } from './people.ts';
 import type { World } from './world.ts';
@@ -17,7 +18,20 @@ export const MEMORIES = {
   taxesDown: { fade: 0.93, text: () => 'Mayor cut taxes' },
   won: { fade: 0.9, text: () => 'The city chose this mayor again' },
   ignored: { fade: 0.95, text: (about: number) => `Mayor did nothing about ${FACTORS[about].complaint}` },
-} as const satisfies Record<string, { fade: number; text: (about: number) => string }>;
+  promiseMade: { fade: 0.93, text: (about: number, w: World) => `Mayor promised: ${lowerFirst(promiseText(w, about))}` },
+  promiseKept: { fade: 0.97, text: (about: number, w: World) => `Mayor kept a promise: ${lowerFirst(promiseText(w, about))}` },
+  promiseBroken: { fade: 0.985, text: (about: number, w: World) => `Mayor broke a promise: ${lowerFirst(promiseText(w, about))}` },
+  lawPassed: { fade: 0.95, text: (about: number) => `Mayor passed a law: ${lowerFirst(LAWS[about].name)}` },
+  lawEnded: { fade: 0.95, text: (about: number) => `Mayor ended a law: ${lowerFirst(LAWS[about].name)}` },
+} as const satisfies Record<string, { fade: number; text: (about: number, w: World) => string }>;
+
+function promiseText(w: World, id: number): string {
+  return w.state.promises[id]?.text ?? 'something';
+}
+
+function lowerFirst(text: string): string {
+  return text[0].toLowerCase() + text.slice(1);
+}
 
 export type MemoryKind = keyof typeof MEMORIES;
 const KINDS = Object.keys(MEMORIES) as MemoryKind[];
@@ -88,11 +102,12 @@ export function memoriesOf(w: World, r: number): MemoryView[] {
     if (people.memoryKind[i] === 0) continue;
     const kind = KINDS[people.memoryKind[i] - 1];
     const about = people.memoryAbout[i];
-    list.push({ kind, about, text: MEMORIES[kind].text(about), value: people.memoryValue[i], day: people.memoryDay[i] });
+    list.push({ kind, about, text: memoryText(w, kind, about), value: people.memoryValue[i], day: people.memoryDay[i] });
   }
   return list.sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
 }
 
-export function memoryText(kind: MemoryKind, about: number): string {
-  return MEMORIES[kind].text(about);
+export function memoryText(w: World, kind: MemoryKind, about: number): string {
+  const { text }: { text: (about: number, w: World) => string } = MEMORIES[kind];
+  return text(about, w);
 }

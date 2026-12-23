@@ -45,7 +45,8 @@ export function layOutTown(seed: number, population: number): World {
   const factories = Math.ceil((jobs * 0.73) / BALANCE.buildings.factoryJobs[level - 1]);
   const each = Math.ceil(population / 800);
   const parks = Math.ceil(population / 130);
-  const needed = homes + shops + factories + parks + each * 5;
+  const stops = Math.ceil(population / 200);
+  const needed = homes + shops + factories + parks + each * 4 + stops;
 
   let lots: number[] = [];
   for (let radius = 6; radius < middle && lots.length < needed; radius += 2) {
@@ -72,7 +73,8 @@ export function layOutTown(seed: number, population: number): World {
   const kinds = [
     ...Array(shops).fill(Built.Shops),
     ...Array(parks).fill(Built.Park),
-    ...Array(each).fill([Built.FireStation, Built.PoliceStation, Built.Clinic, Built.School, Built.BusStop]).flat(),
+    ...Array(each).fill([Built.FireStation, Built.PoliceStation, Built.Clinic, Built.School]).flat(),
+    ...Array(stops).fill(Built.BusStop),
     ...Array(homes).fill(Built.Homes),
   ] as number[];
   for (let i = kinds.length - 1; i > 0; i--) {

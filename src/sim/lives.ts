@@ -12,7 +12,12 @@ export function live(w: World, r: number): void {
   if (people.birthday[r] === w.day % time.daysPerYear && people.movedIn[r] !== w.day) {
     people.age[r]++;
     // School is over.
-    if (people.age[r] === residents.adultAge) loseWork(w, r);
+    if (people.age[r] === residents.adultAge) {
+      // Good schools make for better-paid adults.
+      const lesson = people.work[r] === -1 ? -0.5 : w.state.money.funding.schools - 1;
+      people.skill[r] = Math.min(1.6, Math.max(0.6, people.skill[r] + lesson * residents.schoolSkill));
+      loseWork(w, r);
+    }
     if (people.age[r] > 70 && dice.chance((people.age[r] - 70) * 0.012)) return removePerson(w, r);
   }
   const age = people.age[r];

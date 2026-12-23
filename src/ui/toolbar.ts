@@ -66,6 +66,7 @@ const TOOLS: ToolButton[] = [
   service('police', 'Police', 'Police reach nearby homes along the roads. Closer is safer.', '#35578f', 'M13 5l7 2.500v5c0 4-3 6.500-7 8.500-4-2-7-4.500-7-8.500v-5z'),
   service('clinic', 'Clinic', 'People want a clinic they can reach quickly.', '#4c9a8f', 'M11 6h4v5h5v4h-5v5h-4v-5H6v-4h5z'),
   service('school', 'School', `Each school has seats for ${BALANCE.buildings.schoolSeats} children.`, '#b96a33', 'M13 5l8 4-8 4-8-4zM8 12.500v4c2 2 8 2 10 0v-4l-5 2.500z'),
+  service('bus', 'Bus', `People within ${BALANCE.travel.busReach} tiles of a stop can ride to anywhere near another stop. Fewer cars, less traffic.`, '#c98f1d', 'M6 6h14v12H6zM8 8.500v4h10v-4zM8 18h3v2.500H8zM15 18h3v2.500h-3z'),
   {
     hand: 'remove',
     label: 'Remove',

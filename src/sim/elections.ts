@@ -90,6 +90,7 @@ function complainIfIgnored(w: World): void {
     return;
   }
   const waited = day - Math.max(problem.since, state.lastActed, problem.complained);
+  if (waited === opinion.patience - 2) w.tell(`People are asking when you will do something about ${FACTORS[mood.worst].complaint}.`, 'bad');
   if (waited < opinion.patience) return;
   problem.complained = day;
   rememberAll(w, 'ignored', opinion.ignored, mood.worst);
@@ -165,7 +166,7 @@ function reasons(w: World, voters: number[]): Reason[] {
       const lost = people.factors[r * FACTOR_COUNT + i];
       if (lost >= 1) add(sentence(FACTORS[i].complaint), lost);
     }
-    for (const { kind, about, value } of memoriesOf(w, r)) if (value <= -1) add(memoryText(kind as MemoryKind, about), -value);
+    for (const { kind, about, value } of memoriesOf(w, r)) if (value <= -1) add(memoryText(w, kind as MemoryKind, about), -value);
   }
   return [...totals]
     .sort(([, a], [, b]) => b.points - a.points)
@@ -177,7 +178,7 @@ function reasons(w: World, voters: number[]): Reason[] {
 function liked(w: World, voters: number[]): string[] {
   const good = new Map<string, number>();
   for (const r of voters) for (const { kind, about, value } of memoriesOf(w, r)) if (value >= 1) {
-    const text = memoryText(kind as MemoryKind, about);
+    const text = memoryText(w, kind as MemoryKind, about);
     good.set(text, (good.get(text) ?? 0) + value);
   }
   return [...good].sort(([, a], [, b]) => b - a).slice(0, 3).map(([text]) => text);

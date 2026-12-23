@@ -305,7 +305,7 @@ button.link:hover:not(:disabled) {
   display: flex;
   max-width: 100%;
   overflow-x: auto;
-  gap: 4px;
+  gap: 2px;
   padding: 6px;
   pointer-events: auto;
 }
@@ -314,8 +314,8 @@ button.link:hover:not(:disabled) {
   display: grid;
   justify-items: center;
   gap: 4px;
-  min-width: 74px;
-  padding: 8px 5px 6px;
+  min-width: 62px;
+  padding: 8px 3px 6px;
   border-color: transparent;
   background: none;
   font-size: 14px;
@@ -344,6 +344,7 @@ button.link:hover:not(:disabled) {
 }
 
 #toolbar small {
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 500;
   opacity: 0.72;
@@ -567,6 +568,132 @@ button.link:hover:not(:disabled) {
   font-size: 14px;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
+}
+
+#news {
+  position: fixed;
+  left: 16px;
+  top: 196px;
+  width: 262px;
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  pointer-events: none;
+}
+
+#news li {
+  padding: 9px 13px;
+  font-size: 14px;
+  line-height: 1.35;
+  border-left: 5px solid var(--line);
+  pointer-events: auto;
+}
+
+#news li.good {
+  border-left-color: #2f8f5b;
+}
+
+#news li.bad {
+  border-left-color: #c8443a;
+}
+
+#news button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.field {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+select {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.promises {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+.promises li {
+  display: grid;
+  padding-left: 10px;
+  border-left: 4px solid var(--line);
+}
+
+.promises li.kept {
+  border-left-color: #2f8f5b;
+}
+
+.promises li.broken {
+  border-left-color: #c8443a;
+}
+
+.laws {
+  display: grid;
+  gap: 10px;
+}
+
+.laws article {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.laws article.on {
+  border-color: #2f8f5b;
+  box-shadow: inset 4px 0 #2f8f5b;
+}
+
+.laws header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.laws h4 {
+  margin: 0;
+  flex: 1;
+}
+
+.laws .state {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.laws header button {
+  padding: 3px 12px;
+}
+
+.laws p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.laws details {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.laws details div {
+  display: grid;
+  gap: 3px;
+  padding-top: 5px;
 }
 
 #legend {
@@ -851,6 +978,25 @@ kbd {
 
 .quiet {
   margin-top: 10px;
+}
+
+@media (max-width: 1420px) {
+  #clock {
+    left: 254px;
+    transform: none;
+  }
+
+  #status {
+    max-width: 226px;
+  }
+
+  #menu {
+    gap: 5px;
+  }
+
+  #menu button {
+    padding-inline: 12px;
+  }
 }
 
 @media (max-width: 720px) {

@@ -29,7 +29,16 @@ export function clamp(value: number, low: number, high: number): number {
 /** What a job pays per day, before tax. */
 export function wageAt(w: World, r: number, tile: number): number {
   const pay = w.places.kind[tile] === Built.Shops ? economy.shopPay : economy.factoryPay;
-  return limits.averageWage * pay * w.people.skill[r];
+  return w.laws.pay(r, tile, limits.averageWage * pay * w.people.skill[r]);
+}
+
+/** What one person brings home per day, after tax. */
+export function incomeOf(w: World, r: number): number {
+  const { people } = w;
+  if (!people.isAdult(r)) return 0;
+  if (people.isRetired(r)) return w.laws.pension(r);
+  const work = people.work[r];
+  return work === -1 ? economy.benefit : wageAt(w, r, work) * (1 - w.laws.taxRate(r));
 }
 
 /** Factory orders compared with normal. They rise and fall over a few years. */
@@ -120,7 +129,7 @@ export function closeDay(w: World): void {
 
 /** Wages, pensions, rent, and shopping for every family. */
 function payPeople(w: World): void {
-  const { people, households, places, state } = w;
+  const { people, households, places } = w;
   let tax = 0;
   for (let h = 0; h < households.top; h++) {
     if (!households.alive[h]) continue;
@@ -136,19 +145,16 @@ function payPeople(w: World): void {
       wants += economy.adultSpending;
       shoppers++;
       const work = people.work[r];
-      if (people.isRetired(r)) income += economy.pension;
-      else if (work === -1) income += economy.benefit;
-      else {
-        const wage = wageAt(w, r, work);
-        people.wage[r] = wage;
-        places.bill[work] += wage;
-        tax += wage * state.money.incomeTax;
-        income += wage * (1 - state.money.incomeTax);
-      }
-      if (work === -1) people.wage[r] = 0;
+      income += incomeOf(w, r);
+      people.wage[r] = 0;
+      if (work === -1 || people.isRetired(r)) continue;
+      const wage = wageAt(w, r, work);
+      people.wage[r] = wage;
+      places.bill[work] += wage;
+      tax += wage * w.laws.taxRate(r);
     }
     const home = households.home[h];
-    const rent = home === -1 ? 0 : places.rent[home];
+    const rent = home === -1 ? 0 : w.laws.rent(home);
     const left = income - rent;
     const savings = households.savings[h];
     const treat = 1 + clamp(savings / 6000, 0, 0.4);
@@ -241,11 +247,13 @@ export function bills(w: World): { line: Line; cost: number }[] {
     { line: 'schools', cost: run(Built.School, dailyCost.school, 'schools') },
     { line: 'buses', cost: places.of(Built.BusStop).length * dailyCost.busStop },
     { line: 'admin', cost: people.count * (dailyCost.adminPerPerson + (dailyCost.adminGrowth * people.count) / 1000) },
+    { line: 'laws', cost: w.laws.budget().costs },
     { line: 'interest', cost: owed * limits.loanInterestPerDay },
   ];
 }
 
 function payBills(w: World): void {
+  book(w, 'fees', w.laws.budget().fees);
   for (const { line, cost } of bills(w)) book(w, line, -cost);
 }
 
@@ -265,6 +273,14 @@ function moveRents(w: World, totals: Totals): void {
     places.rent[tile] = now === 0 ? goal : clamp(goal, now * (1 - most), now * (1 + most));
   }
 }
+
+const STEP_NEWS = [
+  '',
+  'You can build fire stations, police stations, clinics, and schools.',
+  'You can build bus stops and pass laws, and builders can put up apartments.',
+  'Builders can put up towers, and laws can cover single neighborhoods.',
+  'You did it.',
+];
 
 function closeBooks(w: World, totals: Totals): void {
   const { state, city, people } = w;
@@ -291,7 +307,11 @@ function closeBooks(w: World, totals: Totals): void {
   if (people.count > state.peak) {
     const before = nextStep(state.peak);
     state.peak = people.count;
-    for (let step = before; step < nextStep(state.peak); step++) book(w, 'grants', limits.growthGrants[step] ?? 0);
+    for (let step = before; step < nextStep(state.peak); step++) {
+      const grant = limits.growthGrants[step] ?? 0;
+      book(w, 'grants', grant);
+      w.tell(`${BALANCE.growthSteps[step].toLocaleString('en-US')} people live here now. ${STEP_NEWS[step] ?? ''} The state sent $${grant.toLocaleString('en-US')} to help.`, 'good');
+    }
   }
 }
 
@@ -309,7 +329,7 @@ export function averageRent(w: World): number {
   let total = 0;
   let families = 0;
   for (const tile of places.of(Built.Homes)) {
-    total += places.rent[tile] * places.homesUsed[tile];
+    total += w.laws.rent(tile) * places.homesUsed[tile];
     families += places.homesUsed[tile];
   }
   return families === 0 ? w.state.rentLevel : total / families;

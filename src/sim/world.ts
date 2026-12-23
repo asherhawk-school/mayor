@@ -4,6 +4,7 @@ import { CitySim, type StrokeResult } from './citySim.ts';
 import { clamp, closeDay, countUp, note, type Totals } from './economy.ts';
 import { newRival, politics } from './elections.ts';
 import { growDay } from './growth.ts';
+import { LawBook } from './laws.ts';
 import { live } from './lives.ts';
 import { Maps } from './maps.ts';
 import { forget, remember } from './memories.ts';
@@ -11,12 +12,13 @@ import { cityMood, feel, judge, type Mood } from './mood.ts';
 import { Households, MAX_PEOPLE, People } from './people.ts';
 import { Places } from './places.ts';
 import { assignHome, findWork, loseWork, meetSomeone, takeWork } from './population.ts';
+import { checkPromises } from './promises.ts';
 import { Roads } from './roads.ts';
 import { STEPS_PER_DAY, act, favorite, leaveBuilding } from './routine.ts';
 import { Dice } from './rng.ts';
 import type { Stroke } from './stroke.ts';
 import { Built, isService } from './tiles.ts';
-import { newState, type WorldState } from './state.ts';
+import { newState, type Tone, type WorldState } from './state.ts';
 import type { TripLog } from './trips.ts';
 
 const OVER: StrokeResult = { ok: false, reason: 'over' };
@@ -36,6 +38,7 @@ export class World {
   readonly places: Places;
   readonly roads: Roads;
   readonly maps: Maps;
+  readonly laws: LawBook;
   readonly dice: Dice;
   /** Steps of 10 game minutes since the city began. */
   step = 0;
@@ -70,6 +73,7 @@ export class World {
     this.builder = new CitySim(city);
     this.state = newState(city.money);
     this.maps = new Maps(this);
+    this.laws = new LawBook(this);
   }
 
   get day(): number {
@@ -105,6 +109,7 @@ export class World {
     this.mood = cityMood(this);
     closeDay(this);
     growDay(this);
+    checkPromises(this);
     politics(this);
   }
 
@@ -120,10 +125,18 @@ export class World {
     if (people.isAdult(r)) judge(this, r);
   }
 
+  /** Tells the player something. The newspaper keeps the last few dozen. */
+  tell(text: string, tone: Tone = 'plain', tile?: number): void {
+    const { state } = this;
+    state.news.push({ id: ++state.newsCount, day: this.day, text, tone, ...(tile === undefined ? {} : { tile }) });
+    if (state.news.length > 80) state.news.shift();
+  }
+
   /** Rebuilds what is worked out from saved data rather than saved itself. */
   afterLoad(): void {
     this.places.changed();
     this.roads.roadsChanged([]);
+    this.laws.refresh();
     this.maps.refresh();
     this.totals = countUp(this);
     this.mood = cityMood(this);
@@ -263,43 +276,6 @@ export class World {
   get cityPhase(): number {
     const { villageSize, townSize } = BALANCE.mood;
     return clamp((this.people.count - villageSize) / (townSize - villageSize), 0, 1);
-  }
-
-  // These stay neutral until laws change them.
-
-  /** How bad repairs are at this home, 0 to 1. */
-  repairs(_home: number): number {
-    return 0;
-  }
-
-  /** How much parking fees bother this person, 0 to 1. */
-  parkingBother(_r: number): number {
-    return 0;
-  }
-
-  /** How much this person misses going out at night, 0 to 1. */
-  quietNights(_r: number): number {
-    return 0;
-  }
-
-  /** How much night patrols bother this person, 0 to 1. */
-  patrolBother(_r: number): number {
-    return 0;
-  }
-
-  /** Smoke from this factory compared with normal. */
-  smokeFrom(_factory: number): number {
-    return 1;
-  }
-
-  /** How loud this shop is at night. */
-  shopNoise(_shop: number): number {
-    return 1;
-  }
-
-  /** Crime here compared with what conditions would lead to. */
-  crimeRate(_area: number): number {
-    return 1;
   }
 
   /** Rent for this building compared with the city's usual rent. */

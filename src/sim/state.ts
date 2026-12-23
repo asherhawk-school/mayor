@@ -1,4 +1,6 @@
 import { BALANCE } from '../config/balance.ts';
+import type { LawInForce } from './laws.ts';
+import type { MayorPromise } from './promises.ts';
 import type { ElectionResult, Poll, Rival } from './elections.ts';
 
 /** Every kind of money that goes in or out of the city's account. Each dollar belongs to exactly one. */
@@ -26,6 +28,18 @@ export type Lines = Partial<Record<Line, number>>;
 
 export const DEPARTMENTS = ['police', 'fire', 'clinics', 'schools', 'parks', 'roads'] as const;
 export type Department = (typeof DEPARTMENTS)[number];
+
+export type Tone = 'good' | 'bad' | 'plain';
+
+/** Something worth telling the player about. */
+export interface NewsItem {
+  id: number;
+  day: number;
+  text: string;
+  tone: Tone;
+  /** Where it happened, if it happened somewhere. */
+  tile?: number;
+}
 
 /** One finished day in the city's history. `opening` plus every line equals `closing`. */
 export interface DayRecord {
@@ -77,6 +91,12 @@ export interface WorldState {
   elections: ElectionResult[];
   /** The city's biggest complaint, how long it has been the biggest, and when people last grumbled that nothing was done. */
   problem: { factor: number; since: number; complained: number };
+  laws: LawInForce[];
+  promises: MayorPromise[];
+  lastSpeech: number;
+  news: NewsItem[];
+  /** How many news items there have ever been. */
+  newsCount: number;
 }
 
 export function newState(money: number): WorldState {
@@ -101,5 +121,10 @@ export function newState(money: number): WorldState {
     polls: [],
     elections: [],
     problem: { factor: 0, since: 0, complained: 0 },
+    laws: [],
+    promises: [],
+    lastSpeech: -99,
+    news: [],
+    newsCount: 0,
   };
 }

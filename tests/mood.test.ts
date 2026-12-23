@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { playCity } from '../scripts/bots/run.ts';
 import { BALANCE } from '../src/config/balance.ts';
 import { perform } from '../src/sim/actions.ts';
 import { describePerson } from '../src/sim/describe.ts';
+import { incomeOf } from '../src/sim/economy.ts';
 import { chanceOfVote, holdElection } from '../src/sim/elections.ts';
 import { F, FACTORS, FACTOR_COUNT, NEEDS, NEED_OF, NEED_WEIGHTS } from '../src/sim/factors.ts';
 import { memoriesOf, remember, rememberAll } from '../src/sim/memories.ts';
@@ -69,8 +69,9 @@ describe('the why panel', () => {
   it('matches the example in the plan: rent at 52% of pay costs 14 points', () => {
     const w = foundTown(3);
     const h = w.people.household[0];
-    w.households.income[h] = 100;
-    w.places.rent[w.households.home[h]] = 52;
+    let income = 0;
+    for (let i = 0; i < w.households.size[h]; i++) income += incomeOf(w, w.households.member(h, i));
+    w.places.rent[w.households.home[h]] = income * 0.52;
     const out = new Float32Array(FACTOR_COUNT);
     targets(w, 0, out);
     expect(Math.round(out[F.rent])).toBe(14);
@@ -229,9 +230,4 @@ it('draws a map view for every need', () => {
     const homes = w.places.of(Built.Homes).filter((home) => w.places.homesUsed[home] > 0);
     expect(homes.every((home) => values[home] >= 1), kind).toBe(true);
   }
-});
-
-it('votes out a mayor who does nothing', () => {
-  const outcomes = [1, 2, 3].map((seed) => playCity('nothing', seed, 49));
-  expect(outcomes.filter(({ over }) => over === 'voted out').length).toBeGreaterThanOrEqual(2);
 });

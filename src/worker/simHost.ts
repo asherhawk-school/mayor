@@ -2,7 +2,9 @@ import { BALANCE } from '../config/balance.ts';
 import { perform } from '../sim/actions.ts';
 import { SAVES } from '../config/view.ts';
 import { copyCity, createCity } from '../sim/city.ts';
+import { cityHallReport } from '../sim/cityHall.ts';
 import { describePerson, describePlace } from '../sim/describe.ts';
+import { LawPreviews } from '../sim/laws.ts';
 import { budgetReport, moodReport, overlay, type OverlayKind } from '../sim/reports.ts';
 import { makeSave, readSave, type SaveInfo, type SaveRecord } from '../sim/save.ts';
 import { fillCity } from '../sim/stress.ts';
@@ -36,6 +38,8 @@ export class SimHost {
   /** Elections already shown to the player. */
   private electionsShown = 0;
   private goalShown = false;
+  private newsShown = 0;
+  private previews!: LawPreviews;
   private sinceSave = 0;
 
   /** Where the open city autosaves. */
@@ -119,6 +123,7 @@ export class SimHost {
         const problem = perform(this.world, message.action);
         if (problem) this.post({ type: 'notice', tone: 'bad', text: problem });
         this.tick();
+        this.announce();
         this.sendPanel();
         return this.autosave();
       }
@@ -192,6 +197,8 @@ export class SimHost {
     this.overlay = null;
     this.electionsShown = world.state.elections.length;
     this.goalShown = world.state.reachedGoal;
+    this.newsShown = world.state.newsCount;
+    this.previews = new LawPreviews(world);
     world.changedPlaces.clear();
     const all = [...world.places.level.keys()].filter((tile) => world.places.level[tile] > 0);
     this.post({ type: 'city', cityKey: this.cityKey, city: copyCity(world.city), places: this.placeChanges(all), step: world.step, isNew });
@@ -232,7 +239,9 @@ export class SimHost {
 
   /** Election results and milestones, each told once. */
   private announce(): void {
-    const { elections, reachedGoal } = this.world.state;
+    const { elections, reachedGoal, news, newsCount } = this.world.state;
+    if (newsCount > this.newsShown) this.post({ type: 'news', items: news.filter(({ id }) => id > this.newsShown) });
+    this.newsShown = newsCount;
     while (this.electionsShown < elections.length) this.post({ type: 'election', result: elections[this.electionsShown++] });
     if (reachedGoal && !this.goalShown) this.post({ type: 'goal' });
     this.goalShown = reachedGoal;
@@ -257,6 +266,7 @@ export class SimHost {
     const { panel, world } = this;
     if (!panel) return;
     if (panel.kind === 'budget') return this.post({ type: 'panel', data: { kind: 'budget', budget: budgetReport(world) } });
+    if (panel.kind === 'hall') return this.post({ type: 'panel', data: { kind: 'hall', hall: cityHallReport(world, this.previews) } });
     if (panel.kind === 'mood') return this.post({ type: 'panel', data: { kind: 'mood', mood: moodReport(world) } });
     if (panel.kind === 'person') {
       if (world.people.alive[panel.id]) return this.post({ type: 'panel', data: { kind: 'person', person: describePerson(world, panel.id) } });

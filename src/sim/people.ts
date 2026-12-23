@@ -68,6 +68,9 @@ export class People {
   readonly memoryDay = new Int32Array(MAX_PEOPLE * MAX_MEMORIES);
   readonly memoryAbout = new Int32Array(MAX_PEOPLE * MAX_MEMORIES);
 
+  /** How they usually get to work: on foot, by car, or by bus. */
+  readonly usual = new Uint8Array(MAX_PEOPLE);
+
   private free: number[] = [];
 
   /** Returns a blank entry, or -1 when the city is full. */

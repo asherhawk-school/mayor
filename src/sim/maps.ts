@@ -110,7 +110,7 @@ export class Maps {
     this.smoke.fill(0);
     this.noise.fill(0);
     for (const factory of places.of(Built.Industry)) {
-      const strength = mood.smokePerLevel * places.level[factory] * this.w.smokeFrom(factory);
+      const strength = mood.smokePerLevel * places.level[factory];
       const fx = factory % size;
       const fz = Math.floor(factory / size);
       for (let z = Math.max(0, fz - reach); z <= Math.min(size - 1, fz + reach); z++) {
@@ -123,7 +123,7 @@ export class Maps {
     for (const shop of places.of(Built.Shops)) {
       const sx = shop % size;
       const sz = Math.floor(shop / size);
-      const loud = this.w.shopNoise(shop) * places.level[shop];
+      const loud = places.level[shop];
       for (let z = Math.max(0, sz - 2); z <= Math.min(size - 1, sz + 2); z++) {
         for (let x = Math.max(0, sx - 2); x <= Math.min(size - 1, sx + 2); x++) this.noise[z * size + x] += loud;
       }
@@ -155,7 +155,7 @@ export class Maps {
       }
       this.areaJobless[area] /= Math.max(1, workers[area]);
       const lights = clamp((1.05 - state.money.funding.roads) * 1.2, 0, 0.5);
-      const goal = clamp(mood.baseCrime + this.areaJobless[area] * mood.crimeFromJobless + lights + this.policeGap(area) * mood.crimeWithoutPolice, 0, 1) * phase * this.w.crimeRate(area);
+      const goal = clamp(mood.baseCrime + this.areaJobless[area] * mood.crimeFromJobless + lights + this.policeGap(area) * mood.crimeWithoutPolice, 0, 1) * phase;
       this.areaCrime[area] += (clamp(goal, 0, 1) - this.areaCrime[area]) * mood.crimeSpeed;
     }
   }

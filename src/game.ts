@@ -7,6 +7,8 @@ import type { PersonDetail } from './sim/describe.ts';
 import { planStroke, type Stroke, type TilePoint } from './sim/stroke.ts';
 import { BudgetPanel } from './ui/budgetPanel.ts';
 import { CitiesDialog, randomSeed } from './ui/citiesDialog.ts';
+import { CityHallPanel } from './ui/cityHallPanel.ts';
+import { NewsFeed } from './ui/newsFeed.ts';
 import type { OverlayKind } from './sim/reports.ts';
 import { NEED_NAMES } from './sim/factors.ts';
 import { showBankruptcy, showElection, showGoalReached } from './ui/ending.ts';
@@ -54,6 +56,8 @@ export class Game {
   private readonly drawer = new Drawer();
   private readonly budget = new BudgetPanel((action) => this.act(action));
   private readonly mood = new MoodPanel((kind) => this.showOverlay(this.chosenOverlay === kind ? null : kind));
+  private readonly hall = new CityHallPanel((action) => this.act(action));
+  private readonly news = new NewsFeed((tile) => this.lookAt(tile));
   /** The map view the player picked, and the one on screen. They differ while a tool shows its own. */
   private chosenOverlay: OverlayKind | null = null;
   private overlay: OverlayKind | null = null;
@@ -66,7 +70,7 @@ export class Game {
     openPerson: (id) => this.openPanel({ kind: 'person', id }),
     openPlace: (tile) => {
       this.openPanel({ kind: 'place', tile });
-      this.stage.rig.lookAt((tile % this.city!.size) + 0.5, Math.floor(tile / this.city!.size) + 0.5);
+      this.lookAt(tile);
     },
     toggleFollow: () => {
       this.following = !this.following;
@@ -103,6 +107,7 @@ export class Game {
       this.following = false;
       this.send({ type: 'panel', panel: null });
     };
+    byId('open-hall').addEventListener('click', () => this.togglePanel({ kind: 'hall' }));
     byId('open-mood').addEventListener('click', () => this.togglePanel({ kind: 'mood' }));
     byId('legend-close').addEventListener('click', () => this.showOverlay(null));
     byId('open-budget').addEventListener('click', () => this.togglePanel({ kind: 'budget' }));
@@ -172,6 +177,8 @@ export class Game {
       case 'overlay':
         if (message.kind === this.overlay) this.stage.showOverlay(message.values);
         return;
+      case 'news':
+        return this.news.add(message.items);
       case 'election':
         this.stopTime();
         return showElection(message.result, this.endingActions);
@@ -203,6 +210,7 @@ export class Game {
     this.over = null;
     this.chosenOverlay = this.overlay = null;
     byId('legend').hidden = true;
+    this.news.clear();
     this.step = this.stage.clock = step;
     this.places = { kind: new Uint8Array(city.built.length), level: new Uint8Array(city.built.length) };
     this.takePlaces(places);
@@ -227,6 +235,12 @@ export class Game {
   }
 
   // ---- Side panel ----
+
+  private lookAt(tile: number): void {
+    const { size } = this.city!;
+    this.following = false;
+    this.stage.rig.lookAt((tile % size) + 0.5, Math.floor(tile / size) + 0.5);
+  }
 
   private openPanel(panel: PanelRequest): void {
     if (panel.kind !== 'person' || this.selected?.id !== panel.id) this.following = false;
@@ -279,6 +293,10 @@ export class Game {
       this.selected = null;
       this.mood.update(data.mood, this.chosenOverlay);
       this.drawer.show('mood', 'Mood', [this.mood.element]);
+    } else if (data.kind === 'hall') {
+      this.selected = null;
+      this.hall.update(data.hall);
+      this.drawer.show('hall', 'City Hall', [this.hall.element]);
     } else if (data.kind === 'budget') {
       this.selected = null;
       this.budget.update(data.budget);
