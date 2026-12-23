@@ -27,6 +27,8 @@ export interface StrokePlan {
   cost: number;
   /** Tiles where trees must be cleared. Their cost is included in `cost`. */
   treesCleared: number;
+  /** Road tiles over water. Their cost is included in `cost`. */
+  bridges: number;
   /** Money missing. 0 means it can be paid for. */
   shortBy: number;
 }
@@ -81,7 +83,7 @@ export function builtBy(tool: Tool): number {
 
 export function planStroke(city: CityMap, stroke: Stroke): StrokePlan {
   const target = builtBy(stroke.tool);
-  const plan: StrokePlan = { tiles: [], blocked: [], cost: 0, treesCleared: 0, shortBy: 0 };
+  const plan: StrokePlan = { tiles: [], blocked: [], cost: 0, treesCleared: 0, bridges: 0, shortBy: 0 };
 
   const box = isSingle(stroke.tool) ? { ...stroke, from: stroke.to } : stroke;
   const covered = stroke.tool === 'road' ? roadPath(city, stroke) : { open: rectangle(city.size, box), blocked: [] };
@@ -93,7 +95,8 @@ export function planStroke(city: CityMap, stroke: Stroke): StrokePlan {
       if (now === Built.None) continue;
       plan.cost += now === Built.Road ? BALANCE.build.removeRoad : BALANCE.build.removeZone;
     } else {
-      if (!canBuildOn(city.terrain[tile])) {
+      const isBridge = target === Built.Road && city.terrain[tile] === Terrain.Water;
+      if (!canBuildOn(city.terrain[tile]) && !isBridge) {
         plan.blocked.push(tile);
         continue;
       }
@@ -105,7 +108,8 @@ export function planStroke(city: CityMap, stroke: Stroke): StrokePlan {
         if (!isZone(target)) plan.blocked.push(tile);
         continue;
       }
-      plan.cost += priceOf(stroke.tool);
+      plan.cost += isBridge ? BALANCE.build.bridge : priceOf(stroke.tool);
+      if (isBridge) plan.bridges++;
       if (city.terrain[tile] === Terrain.Trees) {
         plan.cost += BALANCE.build.clearTrees;
         plan.treesCleared++;
@@ -129,25 +133,30 @@ function rectangle(size: number, { from, to }: Stroke): number[] {
 }
 
 /**
- * A road runs straight or turns one corner. If the first way around hits water
- * or a hill and the other way is clear, it takes the other way. If both are
- * blocked, the road stops at the obstacle.
+ * A road runs straight or turns one corner. If the first way around meets water
+ * or a hill and the other way is clear, it takes the other way. With no dry way
+ * around, it crosses water on a bridge. If a hill blocks both, it stops there.
  */
 function roadPath(city: CityMap, stroke: Stroke): { open: number[]; blocked: number[] } {
   const { from, to } = stroke;
   const longer = Math.abs(to.x - from.x) >= Math.abs(to.z - from.z) ? 'x' : 'z';
   const first = stroke.bend ?? longer;
   const path = corner(city.size, from, to, first);
-  const stop = firstBlocked(city, path);
-  if (stop === -1) return { open: path, blocked: [] };
-
   const other = corner(city.size, from, to, first === 'x' ? 'z' : 'x');
-  if (firstBlocked(city, other) === -1) return { open: other, blocked: [] };
+  const ways = [path, other];
+  // Water already crossed by a bridge costs nothing more, so it counts as dry.
+  const isDry = (tile: number) => city.terrain[tile] !== Terrain.Water || city.built[tile] === Built.Road;
+  const clear = ways.filter((way) => firstBlocked(city, way) === -1);
+  const best = clear.find((way) => way.every(isDry)) ?? clear[0];
+  if (best) return { open: best, blocked: [] };
+
+  const stop = firstBlocked(city, path);
   return { open: path.slice(0, stop), blocked: path.slice(stop) };
 }
 
+/** Where something a road cannot pass begins, or -1. */
 function firstBlocked(city: CityMap, path: number[]): number {
-  return path.findIndex((tile) => !canBuildOn(city.terrain[tile]) || isService(city.built[tile]));
+  return path.findIndex((tile) => city.terrain[tile] === Terrain.Hill || isService(city.built[tile]));
 }
 
 function corner(size: number, from: TilePoint, to: TilePoint, first: 'x' | 'z'): number[] {

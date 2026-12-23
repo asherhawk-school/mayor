@@ -238,3 +238,14 @@ export function buildingShape(kind: number, level: number): BufferGeometry {
 export function lampShape(): BufferGeometry {
   return join([box(0.018, 0.42, 0.018, 0, 0, 0, 0x4c555b), box(0.1, 0.016, 0.018, 0.04, 0.41, 0, 0x4c555b), box(0.05, 0.02, 0.035, 0.08, 0.392, 0, 0xf3e3b5, LAMP)]);
 }
+
+/** One side of a bridge, running left to right: the edge of the deck and a railing. */
+export function railShape(): BufferGeometry {
+  const posts = [-0.48, -0.16, 0.16, 0.48].map((x) => box(0.03, 0.12, 0.03, x, 0.03, 0, 0xe4dfd2));
+  return join([box(1, 0.13, 0.05, 0, -0.1, 0, 0xa39c8e), box(1, 0.022, 0.04, 0, 0.14, 0, 0xe4dfd2), ...posts]);
+}
+
+/** Holds a bridge up. Set across the way the road runs. */
+export function pierShape(): BufferGeometry {
+  return join([box(0.72, 0.5, 0.14, 0, -0.62, 0, 0x8f897c), box(0.86, 0.1, 0.22, 0, -0.12, 0, 0xa39c8e)]);
+}

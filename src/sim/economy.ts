@@ -240,7 +240,7 @@ export function bills(w: World): { line: Line; cost: number }[] {
   const { funding, owed } = state.money;
   const run = (kind: number, cost: number, department: Department) => places.of(kind).length * cost * funding[department];
   return [
-    { line: 'roads', cost: roads.tiles.length * dailyCost.road * funding.roads },
+    { line: 'roads', cost: ((roads.tiles.length - roads.bridges) * dailyCost.road + roads.bridges * dailyCost.bridge) * funding.roads },
     { line: 'parks', cost: run(Built.Park, dailyCost.park, 'parks') },
     { line: 'fire', cost: run(Built.FireStation, dailyCost.fireStation, 'fire') },
     { line: 'police', cost: run(Built.PoliceStation, dailyCost.policeStation, 'police') },

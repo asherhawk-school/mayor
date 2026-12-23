@@ -10,7 +10,8 @@ import { Built, Terrain } from '../sim/tiles.ts';
 import { Buildings, type PlaceView } from './buildings.ts';
 import { createGround } from './ground.ts';
 import { Instances } from './instances.ts';
-import { lampShape } from './models.ts';
+import { lampShape, pierShape, railShape } from './models.ts';
+import { ROAD_REACH, SIDES, roadLook } from './roadLook.ts';
 import { lampLight } from './sky.ts';
 import { LEAF, join, paint, surface } from './surface.ts';
 
@@ -37,6 +38,9 @@ export class CityLayers {
   private readonly trees: Instances;
   private readonly roads: Instances;
   private readonly roadLines: Instances;
+  private readonly laneLines: Instances;
+  private readonly rails: Instances;
+  private readonly piers: Instances;
   private readonly zones: Instances;
   private isFlat = false;
   private readonly buildings: Buildings;
@@ -52,11 +56,14 @@ export class CityLayers {
     this.trees = new Instances(treeShape(), surface({ flatShading: true, snow: 0.45 }), tiles * TREES_PER_TILE);
     this.roads = new Instances(square(1, 1), flat(), tiles);
     this.roadLines = new Instances(square(0.07, 0.3), flat(), tiles * 4);
+    this.laneLines = new Instances(square(0.05, 1), flat(), tiles * 2);
+    this.rails = new Instances(railShape(), surface({ snow: 0.4 }), tiles * 4);
+    this.piers = new Instances(pierShape(), surface(), tiles);
     this.zones = new Instances(square(0.92, 0.92), flat(), tiles);
     this.buildings = new Buildings(tiles);
     this.lamps = new Instances(lampShape(), surface(), tiles);
     this.lampLight = new Instances(new CircleGeometry(1, 14).rotateX(-Math.PI / 2), lampLight(), tiles);
-    this.group.add(this.lamps.mesh, this.lampLight.mesh, this.ground, this.trees.mesh, this.roads.mesh, this.roadLines.mesh, this.zones.mesh, this.buildings.group);
+    this.group.add(this.lamps.mesh, this.lampLight.mesh, this.ground, this.trees.mesh, this.roads.mesh, this.roadLines.mesh, this.laneLines.mesh, this.rails.mesh, this.piers.mesh, this.zones.mesh, this.buildings.group);
     this.drawAll();
   }
 
@@ -92,15 +99,29 @@ export class CityLayers {
     this.ground = createGround(city);
     this.group.add(this.ground);
     this.buildings.clear();
-    for (const layer of [this.trees, this.roads, this.roadLines, this.zones, this.lamps, this.lampLight]) layer.clear();
+    for (const layer of [this.trees, this.roads, this.roadLines, this.laneLines, this.rails, this.piers, this.zones, this.lamps, this.lampLight]) layer.clear();
     this.drawAll();
   }
 
-  /** Call after these tiles changed. Neighbors are redrawn too, because road lines join up. */
+  /** Call after these tiles changed. Neighbors are redrawn too, and so are roads a little farther off, because their lines join up. */
   refresh(tiles: number[]): void {
+    const { size, built } = this.city;
     const affected = new Set(tiles);
-    for (const tile of tiles) forEachNeighbor(tile, this.city.size, (next) => affected.add(next));
+    const roads = new Set<number>();
+    for (const tile of tiles) {
+      forEachNeighbor(tile, size, (next) => affected.add(next));
+      const x = tile % size;
+      const z = (tile - x) / size;
+      for (let far = -ROAD_REACH; far <= ROAD_REACH; far++) {
+        for (let near = -1; near <= 1; near++) {
+          for (const [nx, nz] of [[x + far, z + near], [x + near, z + far]]) {
+            if (nx >= 0 && nz >= 0 && nx < size && nz < size && built[nz * size + nx] === Built.Road) roads.add(nz * size + nx);
+          }
+        }
+      }
+    }
     for (const tile of affected) this.drawTile(tile);
+    for (const tile of roads) if (!affected.has(tile)) this.drawRoad(tile);
   }
 
   private drawAll(): void {
@@ -134,38 +155,51 @@ export class CityLayers {
     if (now === Built.None || now === Built.Road) this.zones.delete(tile);
     else this.zones.set(tile, place(x + 0.5, 0.025, z + 0.5), this.lotColor(tile));
     this.buildings.draw(tile, this.city, this.places);
+    this.drawRoad(tile);
+  }
 
-    const joined = [false, false, false, false];
-    if (now === Built.Road) {
-      this.roads.set(tile, place(x + 0.5, 0.03, z + 0.5), ROAD);
-      forEachNeighbor(tile, size, (next, dx, dz) => {
-        if (built[next] === Built.Road) joined[dx === 0 ? (dz < 0 ? 0 : 2) : dx > 0 ? 1 : 3] = true;
-      });
-    } else {
-      this.roads.delete(tile);
+  private drawRoad(tile: number): void {
+    const { size, built } = this.city;
+    const x = tile % size;
+    const z = (tile - x) / size;
+    if (built[tile] !== Built.Road) {
+      for (const layer of [this.roads, this.lamps, this.lampLight, this.piers]) layer.delete(tile);
+      for (let side = 0; side < 4; side++) for (const layer of [this.roadLines, this.rails]) layer.delete(tile * 4 + side);
+      this.laneLines.delete(tile * 2);
+      this.laneLines.delete(tile * 2 + 1);
+      return;
     }
+    const { joined, dashes, solid, runs, isBridge } = roadLook(this.city, tile);
+    this.roads.set(tile, place(x + 0.5, 0.03, z + 0.5), ROAD);
+
     // Lines mark the middle of the road. Junctions are left clear, as on real streets.
-    const plain = joined.filter(Boolean).length <= 2;
-    if (now === Built.Road && plain && (x + z * 2) % 4 === 0) {
-      // On the curb, reaching over the road.
-      const runsAlongX = joined[1] || joined[3];
-      const side = (x + z) % 8 < 4 ? 1 : -1;
-      const lampX = x + 0.5 + (runsAlongX ? 0 : side * 0.46);
-      const lampZ = z + 0.5 + (runsAlongX ? side * 0.46 : 0);
-      const turn = runsAlongX ? (side * Math.PI) / 2 : side === 1 ? Math.PI : 0;
-      this.lamps.set(tile, place(lampX, 0.02, lampZ, turn), PLAIN);
+    SIDES.forEach(([dx, dz], side) => {
+      const key = tile * 4 + side;
+      const turn = dx === 0 ? 0 : Math.PI / 2;
+      if (dashes[side]) this.roadLines.set(key, place(x + 0.5 + dx * 0.25, 0.045, z + 0.5 + dz * 0.25, turn), ROAD_LINE);
+      else this.roadLines.delete(key);
+      if (isBridge && !joined[side]) this.rails.set(key, place(x + 0.5 + dx * 0.48, 0, z + 0.5 + dz * 0.48, turn), PLAIN);
+      else this.rails.delete(key);
+    });
+    solid.forEach((isSolid, i) => {
+      if (isSolid) this.laneLines.set(tile * 2 + i, place(x + (i === 0 ? 1 : 0.5), 0.045, z + (i === 0 ? 0.5 : 1), i === 0 ? 0 : Math.PI / 2), ROAD_LINE);
+      else this.laneLines.delete(tile * 2 + i);
+    });
+    if (isBridge && (x + z) % 2 === 0) this.piers.set(tile, place(x + 0.5, 0, z + 0.5, runs === 'x' ? Math.PI / 2 : 0), PLAIN);
+    else this.piers.delete(tile);
+
+    // Lamps stand on the curb and reach over the road, so a lane between two others has none.
+    const alongX = runs === 'x';
+    const curbs = [1, -1].filter((side) => !joined[alongX ? (side === 1 ? 2 : 0) : side === 1 ? 1 : 3]);
+    if (runs !== null && curbs.length > 0 && (x + z * 2) % 4 === 0) {
+      const side = curbs[(x + z) % 8 < 4 ? 0 : curbs.length - 1];
+      const turn = alongX ? (side * Math.PI) / 2 : side === 1 ? Math.PI : 0;
+      this.lamps.set(tile, place(x + 0.5 + (alongX ? 0 : side * 0.46), 0.02, z + 0.5 + (alongX ? side * 0.46 : 0), turn), PLAIN);
       this.lampLight.set(tile, place(x + 0.5, 0.055, z + 0.5, 0, 1.25), PLAIN);
     } else {
       this.lamps.delete(tile);
       this.lampLight.delete(tile);
     }
-    joined.forEach((isJoined, side) => {
-      const key = tile * 4 + side;
-      if (!isJoined || !plain) return this.roadLines.delete(key);
-      const dx = side === 1 ? 1 : side === 3 ? -1 : 0;
-      const dz = side === 0 ? -1 : side === 2 ? 1 : 0;
-      this.roadLines.set(key, place(x + 0.5 + dx * 0.25, 0.045, z + 0.5 + dz * 0.25, dx === 0 ? 0 : Math.PI / 2), ROAD_LINE);
-    });
   }
 
   /** Bright land is waiting for a building. Faded land touches no road, so nothing can be built there. */

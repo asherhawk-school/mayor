@@ -12,7 +12,7 @@ interface Line {
 /** The words shown next to the pointer. The first line is the headline. */
 /** `draggedOver` is the tile under the pointer during a drag. */
 export function describePlan(city: CityMap, tool: Tool, plan: StrokePlan, draggedOver?: number): Line[] {
-  const { tiles, blocked, cost, treesCleared, shortBy } = plan;
+  const { tiles, blocked, cost, treesCleared, bridges, shortBy } = plan;
   if (tiles.length === 0 && blocked.length === 0) {
     const onRoad = tool !== 'road' && draggedOver !== undefined && city.built[draggedOver] === Built.Road;
     return onRoad ? [{ text: 'Drag beside the road, not on it', bad: true }] : [];
@@ -24,6 +24,7 @@ export function describePlan(city: CityMap, tool: Tool, plan: StrokePlan, dragge
   const lines: Line[] = [{ text: cost === 0 ? 'Free' : dollars(cost), bad: shortBy > 0 }];
   if (shortBy > 0) lines.push({ text: `You need ${dollars(shortBy)} more`, bad: true });
   lines.push({ text: `${count(tiles.length, 'tile')}${tool === 'remove' ? ' to remove' : ''}` });
+  if (bridges > 0) lines.push({ text: `Includes ${dollars(bridges * BALANCE.build.bridge)} for ${count(bridges, 'bridge tile')}` });
   if (treesCleared > 0) lines.push({ text: `Includes ${dollars(treesCleared * BALANCE.build.clearTrees)} to clear trees` });
   if (blocked.length > 0) {
     lines.push({ text: tool === 'road' ? 'The road stops where the way is blocked' : `Skips ${count(blocked.length, 'tile')} of water or hill` });

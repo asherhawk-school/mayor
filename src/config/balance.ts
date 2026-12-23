@@ -15,6 +15,8 @@ export const BALANCE = {
 
   build: {
     road: 100,
+    /** Not in the plan: a road tile over water. */
+    bridge: 600,
     /** Not in the plan: a small price so zoning the whole map is a real choice. */
     zone: 10,
     /** Not in the plan: added per tile when building over trees. */
@@ -82,6 +84,7 @@ export const BALANCE = {
 
   dailyCost: {
     road: 1,
+    bridge: 6,
     park: 15,
     fireStation: 120,
     policeStation: 150,

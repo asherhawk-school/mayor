@@ -1,7 +1,7 @@
 import { BALANCE } from '../config/balance.ts';
 import type { City } from './city.ts';
 import { forEachNeighbor } from './terrain.ts';
-import { Built } from './tiles.ts';
+import { Built, Terrain } from './tiles.ts';
 
 export const UNREACHABLE = 0xffff;
 
@@ -26,6 +26,7 @@ export class Roads {
   private readonly city: City;
   private readonly routes = new Map<number, Uint16Array>();
   private roadTiles: number[] = [];
+  private bridgeCount = 0;
   private readonly group: Int32Array;
   private stale = true;
 
@@ -57,6 +58,12 @@ export class Roads {
   get tiles(): number[] {
     this.refresh();
     return this.roadTiles;
+  }
+
+  /** How many road tiles are over water. */
+  get bridges(): number {
+    this.refresh();
+    return this.bridgeCount;
   }
 
   get remembered(): number {
@@ -196,13 +203,15 @@ export class Roads {
   private refresh(): void {
     if (!this.stale) return;
     this.stale = false;
-    const { size, built } = this.city;
+    const { size, built, terrain } = this.city;
     this.group.fill(0);
     this.roadTiles = [];
+    this.bridgeCount = 0;
     let groups = 0;
     for (let start = 0; start < built.length; start++) {
       if (built[start] !== Built.Road) continue;
       this.roadTiles.push(start);
+      if (terrain[start] === Terrain.Water) this.bridgeCount++;
       if (this.group[start] !== 0) continue;
       this.group[start] = ++groups;
       const queue = [start];

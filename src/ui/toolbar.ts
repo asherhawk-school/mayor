@@ -31,7 +31,7 @@ const TOOLS: ToolButton[] = [
     hand: 'road',
     label: 'Road',
     price: `${dollars(build.road)} a tile`,
-    hint: `Drag to draw a road. It can turn one corner. Clearing trees adds ${dollars(build.clearTrees)} a tile.`,
+    hint: `Drag to draw a road. It can turn one corner. Trees add ${dollars(build.clearTrees)} a tile, and bridges over water cost ${dollars(build.bridge)} a tile.`,
     icon: `<rect x="6" y="2" width="14" height="22" rx="2" fill="${hex(COLORS.road)}" stroke="rgb(255 255 255 / 45%)"/><path d="M13 5v4M13 11.500v4M13 18v4" stroke="${hex(COLORS.roadLine)}" stroke-width="2"/>`,
   },
   {

@@ -134,7 +134,7 @@ Every stage in the plan is built. Two checks still need real people:
 - Stage 4: ask a friend who loses an election to explain why they lost.
 - Stage 8: watch someone who has never played reach 250 people.
 
-Ideas for later: touch-screen controls, bridges, and shadows.
+Being added now: touch-screen controls and shadows.
 
 ## Choices the plan left open
 
@@ -142,8 +142,8 @@ All prices are in `src/config/balance.ts`.
 
 - Zoning costs $10 a tile. Clearing trees adds $20 a tile. Removing a road costs $10 a tile, and removing a zone is free.
 - You cannot build with money you do not have, but daily bills can push the city into debt.
-- Trees can be built over. Water and hills cannot.
-- A road that meets water or a hill tries its other corner, then stops at the obstacle. There are no bridges.
+- Trees can be built over. Hills cannot. Only roads can cross water, on a bridge that costs $600 a tile and $6 a day.
+- A road that meets water or a hill tries its other corner first. With no dry way around, it bridges the water. A hill stops it.
 - Zones can be drawn away from roads, but nothing is built there until a road touches them.
 - Parks and stations have to be removed before anything else can go in their place.
 - Undo gives back the full cost and brings back cleared trees. It goes back 200 edits.
@@ -154,7 +154,6 @@ All prices are in `src/config/balance.ts`.
 
 - Undo history is not saved, so it is empty after a reload.
 - The same city open in two tabs shares one autosave. The last tab to change something wins.
-- Side-by-side roads look like one wide road with no lines.
 - There is no touch-screen camera: one finger builds or pans, but pinch and two-finger turn do nothing.
 - Weather is only for looks. Street lights are not: cutting the roads budget darkens some, and crime rises.
 - The browser pane inside the Claude app ran at about 33 fps on a busy Mac in Low Power Mode, and did the same with an empty scene. Chrome on the same Mac ran at 60, so judge speed in a normal browser.
