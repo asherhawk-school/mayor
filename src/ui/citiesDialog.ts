@@ -3,7 +3,7 @@ import { townName } from '../sim/names.ts';
 import { parseSeed } from '../sim/rng.ts';
 import type { SaveInfo } from '../sim/save.ts';
 import type { ToSim } from '../worker/protocol.ts';
-import { byId, dollars } from './page.ts';
+import { byId, count, dollars } from './page.ts';
 
 export function randomSeed(): number {
   return Math.floor(Math.random() * 1_000_000);
@@ -60,7 +60,8 @@ export class CitiesDialog {
     name.textContent = save.name;
     const when = new Date(save.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     const kind = isOpen ? 'Playing now' : save.kind === 'auto' ? 'Autosave' : 'Saved copy';
-    detail.textContent = `${kind}, ${when}, ${dollars(save.money)}`;
+    const size = save.population > 0 ? `, ${count(save.population, 'person', 'people')}` : '';
+    detail.textContent = `${kind}, ${when}${size}, ${dollars(save.money)}`;
     text.append(name, detail);
     row.append(text);
     if (isOpen) return row;

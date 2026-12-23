@@ -1,13 +1,21 @@
+import { BALANCE } from './config/balance.ts';
+import type { PlaceView } from './render/buildings.ts';
 import { Stage } from './render/stage.ts';
 import type { City } from './sim/city.ts';
+import type { PersonDetail } from './sim/describe.ts';
 import { planStroke, type Stroke, type TilePoint } from './sim/stroke.ts';
 import { CitiesDialog, randomSeed } from './ui/citiesDialog.ts';
+import { ClockPanel } from './ui/clockPanel.ts';
 import { Controls } from './ui/controls.ts';
 import { CostLabel, describePlan } from './ui/costLabel.ts';
-import { byId, dollars, showNotice } from './ui/page.ts';
+import { Drawer } from './ui/drawer.ts';
+import { byId, count, dollars, showNotice } from './ui/page.ts';
+import { personContent, placeContent, type PersonActions } from './ui/personPanel.ts';
 import { FpsMeter, describeStress } from './ui/speedTest.ts';
 import { Toolbar, type Hand } from './ui/toolbar.ts';
-import type { FromSim, ToSim } from './worker/protocol.ts';
+import type { FromSim, PanelData, PanelRequest, PlaceChanges, ToSim } from './worker/protocol.ts';
+
+const STEPS_PER_SECOND = 144 / BALANCE.time.secondsPerDay;
 
 /**
  * Connects the simulation, the 3D view, and the page. The simulation owns the
@@ -17,22 +25,45 @@ export class Game {
   readonly stage: Stage;
   readonly fps = new FpsMeter();
   city: City | null = null;
+  private places: PlaceView = { kind: new Uint8Array(0), level: new Uint8Array(0) };
   private cityKey = 0;
+  /** The newest step the simulation has finished. The drawing clock glides toward it. */
+  private step = 0;
+
   private hand: Hand = null;
   /** The drag in progress. */
   private stroke: Stroke | null = null;
   /** Identifies what the preview shows, so it is only rebuilt when something changed. */
   private previewKey = '';
 
+  /** The person in the side panel, and whether the camera is following them. */
+  private selected: PersonDetail | null = null;
+  private following = false;
+  private panel: PanelRequest | null = null;
+
   private readonly worker: Worker;
   private readonly controls: Controls;
   private readonly toolbar: Toolbar;
+  private readonly clock: ClockPanel;
+  private readonly drawer = new Drawer();
   private readonly cost = new CostLabel();
   private readonly cities: CitiesDialog;
   private readonly help = byId<HTMLDialogElement>('help');
-  private readonly stress: boolean;
+  private readonly stress: 'people' | 'map' | null;
+  private readonly personActions: PersonActions = {
+    openPerson: (id) => this.openPanel({ kind: 'person', id }),
+    openPlace: (tile) => {
+      this.openPanel({ kind: 'place', tile });
+      this.stage.rig.lookAt((tile % this.city!.size) + 0.5, Math.floor(tile / this.city!.size) + 0.5);
+    },
+    toggleFollow: () => {
+      this.following = !this.following;
+      if (this.selected) this.showPanel({ kind: 'person', person: this.selected });
+    },
+    isFollowing: () => this.following,
+  };
 
-  constructor(canvas: HTMLCanvasElement, stress: boolean) {
+  constructor(canvas: HTMLCanvasElement, stress: 'people' | 'map' | null) {
     this.stress = stress;
     this.stage = new Stage(canvas);
     this.worker = new Worker(new URL('./worker/sim.worker.ts', import.meta.url), { type: 'module' });
@@ -40,18 +71,31 @@ export class Game {
     this.worker.onerror = () => showNotice('The simulation stopped. Reload the page to go back to your last autosave.', 'bad');
 
     this.toolbar = new Toolbar((hand) => this.pick(hand), () => this.undo());
+    this.clock = new ClockPanel((speed) => this.send({ type: 'speed', speed }));
     this.cities = new CitiesDialog((message) => this.send(message));
     this.controls = new Controls(canvas, this.stage.rig, {
       pick: (hand) => this.pick(hand),
       undo: () => this.undo(),
       openCities: () => this.openCities(),
+      togglePause: () => this.clock.togglePause(),
+      inspect: () => this.inspect(),
+      movedCamera: () => (this.following = false),
       toggleFps: () => this.fps.toggle(),
       press: () => this.press(),
       release: () => this.release(),
       cancel: () => this.cancel(),
     });
+    this.drawer.onClosed = () => {
+      this.panel = null;
+      this.selected = null;
+      this.following = false;
+      this.send({ type: 'panel', panel: null });
+    };
     byId('open-cities').addEventListener('click', () => this.openCities());
     byId('open-help').addEventListener('click', () => this.help.showModal());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.send({ type: 'save-now' });
+    });
 
     this.pick(null);
     this.send({ type: 'start', newSeed: stress ? 1 : randomSeed(), stress });
@@ -72,53 +116,126 @@ export class Game {
   private receive(message: FromSim): void {
     switch (message.type) {
       case 'city':
-        this.cancel();
-        this.city = message.city;
-        this.cityKey = message.cityKey;
-        this.stage.showCity(message.city);
-        this.stage.showGrid(this.hand !== null);
-        this.toolbar.setUndoCount(0);
-        byId('city-name').textContent = message.city.name;
-        byId('money').textContent = dollars(message.city.money);
-        this.cities.close();
-        document.body.classList.remove('loading');
-        if (message.isNew && message.cityKey === 1) this.help.showModal();
-        if (this.stress) this.startStressReadout(message.city);
-        break;
+        return this.showCity(message);
+      case 'tick':
+        this.step = message.step;
+        this.city!.money = message.money;
+        if (message.trips) this.stage.addTrips(message.trips);
+        if (message.places) this.stage.refreshTiles(this.takePlaces(message.places));
+        this.toolbar.setUndoCount(message.undoCount);
+        byId('money').textContent = dollars(message.money);
+        byId('population').textContent = count(message.population, 'person', 'people');
+        return;
       case 'tiles': {
         const city = this.city!;
         message.tiles.forEach((tile, i) => {
           city.terrain[tile] = message.terrain[i];
           city.built[tile] = message.built[i];
         });
-        city.money = message.money;
         this.stage.refreshTiles(message.tiles);
-        this.toolbar.setUndoCount(message.undoCount);
-        byId('money').textContent = dollars(message.money);
         this.previewKey = '';
-        break;
+        return;
       }
       case 'refused':
-        showNotice(
+        return showNotice(
           message.reason === 'money' ? `Not enough money. You need ${dollars(message.shortBy)} more.` : "You can't build there.",
           'bad',
         );
-        break;
+      case 'panel':
+        return this.showPanel(message.data);
+      case 'panel-gone':
+        this.drawer.close();
+        return showNotice(message.text);
       case 'saves':
-        this.cities.list(message.saves, message.openId);
-        break;
+        return this.cities.list(message.saves, message.openId);
       case 'autosave': {
-        const words = { saving: 'Saving…', saved: 'Saved', failed: 'Not saved. Storage may be full.', off: 'Not saving' };
+        const words = { saving: 'Saved', saved: 'Saved', failed: 'Not saved. Storage may be full.', off: 'Not saving' };
         const status = byId('autosave');
         status.textContent = words[message.state];
         status.className = message.state === 'failed' || message.state === 'off' ? 'bad' : '';
-        break;
+        return;
       }
       case 'notice':
-        showNotice(message.text, message.tone);
-        break;
+        return showNotice(message.text, message.tone);
     }
   }
+
+  private showCity({ city, cityKey, places, step, isNew }: Extract<FromSim, { type: 'city' }>): void {
+    this.cancel();
+    this.drawer.close();
+    this.city = city;
+    this.cityKey = cityKey;
+    this.step = this.stage.clock = step;
+    this.places = { kind: new Uint8Array(city.built.length), level: new Uint8Array(city.built.length) };
+    this.takePlaces(places);
+    this.stage.showCity(city, this.places);
+    this.stage.showGrid(this.hand !== null);
+    byId('city-name').textContent = city.name;
+    this.clock.show(step);
+    this.clock.choose(this.stress ? 2 : 0);
+    this.cities.close();
+    document.body.classList.remove('loading');
+    if (isNew && cityKey === 1) this.help.showModal();
+    if (this.stress) this.startStressReadout(city);
+  }
+
+  /** Copies building changes and returns the tiles they are on. */
+  private takePlaces({ tiles, kind, level }: PlaceChanges): number[] {
+    tiles.forEach((tile, i) => {
+      this.places.kind[tile] = kind[i];
+      this.places.level[tile] = level[i];
+    });
+    return [...tiles];
+  }
+
+  // ---- Side panel ----
+
+  private openPanel(panel: PanelRequest): void {
+    if (panel.kind !== 'person' || this.selected?.id !== panel.id) this.following = false;
+    this.panel = panel;
+    this.send({ type: 'panel', panel });
+  }
+
+  private showPanel(data: PanelData): void {
+    // Skip an answer to something the player has already moved on from.
+    if (data.kind !== this.panel?.kind) return;
+    if (data.kind === 'person') {
+      if (this.panel.kind !== 'person' || this.panel.id !== data.person.id) return;
+      this.selected = data.person;
+      this.drawer.show(`person-${data.person.id}`, data.person.name, personContent(data.person, this.personActions));
+    } else {
+      this.selected = null;
+      this.drawer.show(`place-${data.place.tile}`, data.place.title, placeContent(data.place, this.personActions));
+    }
+  }
+
+  /** A click on the map with an empty hand: a traveler if there is one under the pointer, otherwise the tile. */
+  private inspect(): void {
+    const point = this.controls.screenPoint();
+    const ground = point && this.stage.rig.groundAt(...point);
+    if (!ground || !this.city) return;
+    const person = this.stage.personAt(ground.x, ground.z);
+    if (person !== -1) return this.openPanel({ kind: 'person', id: person });
+    const at = this.tileUnderPointer(false);
+    if (!at) return;
+    const tile = at.z * this.city.size + at.x;
+    if (this.city.built[tile] === 0) return this.drawer.close();
+    this.openPanel({ kind: 'place', tile });
+  }
+
+  /** Keeps the marker, and the camera if following, on the selected person. */
+  private trackSelected(): void {
+    const { selected, city } = this;
+    if (!selected || !city) return this.stage.mark(null);
+    const spot = this.stage.findPerson(selected.id);
+    if (!spot && selected.traveling) return;
+    const x = spot ? spot.x : (selected.place % city.size) + 0.5;
+    const z = spot ? spot.z : Math.floor(selected.place / city.size) + 0.5;
+    this.stage.mark({ x, z, high: spot === null });
+    if (this.following) this.stage.rig.lookAt(x, z, 22);
+  }
+
+  // ---- Building ----
 
   private pick(hand: Hand): void {
     this.cancel();
@@ -158,9 +275,22 @@ export class Game {
 
   private frame(seconds: number): void {
     this.controls.update(seconds);
+    this.moveClock(seconds);
     this.followPointer();
     this.showPreview();
+    this.trackSelected();
     this.stage.render(seconds);
+  }
+
+  /** Runs the drawing clock smoothly, just behind the simulation. */
+  private moveClock(seconds: number): void {
+    const behind = this.step - this.stage.clock;
+    if (behind <= 0) return;
+    // Far behind means the tab was asleep, so skip ahead. A little behind means speed up slightly.
+    if (behind > 40) this.stage.clock = this.step - 1;
+    const pace = STEPS_PER_SECOND * Math.max(1, this.clock.speed) * (behind > 2 ? 1.25 : 1);
+    this.stage.clock = Math.min(this.step, this.stage.clock + pace * seconds);
+    this.clock.show(this.stage.clock);
   }
 
   /** Stretches the current drag to the tile under the pointer. */
@@ -215,9 +345,8 @@ export class Game {
   }
 
   private startStressReadout(city: City): void {
-    this.fps.toggle();
-    this.stage.rig.zoom(10);
-    for (let i = 0; i < 60; i++) this.stage.rig.update(0.1);
+    if (byId('fps').hidden) this.fps.toggle();
+    if (this.stress === 'map') this.stage.rig.zoom(10);
     this.fps.note = describeStress(this.stage, city.built.filter((built) => built !== 0).length);
   }
 }

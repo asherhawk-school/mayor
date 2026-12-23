@@ -7,13 +7,16 @@ import { COLORS } from '../config/view.ts';
 import type { City } from '../sim/city.ts';
 import { hash2 } from '../sim/rng.ts';
 import { forEachNeighbor } from '../sim/terrain.ts';
-import { Built, Terrain, isZone } from '../sim/tiles.ts';
+import { Built, Terrain } from '../sim/tiles.ts';
+import { Buildings, type PlaceView } from './buildings.ts';
 import { createGround } from './ground.ts';
 import { Instances } from './instances.ts';
 
 const TREES_PER_TILE = 3;
 const UP = new Vector3(0, 1, 0);
 
+const LOT = new Color(COLORS.lot);
+const GRASS = new Color(COLORS.grass);
 const ZONE_COLORS: Record<number, Color> = {
   [Built.Homes]: new Color(COLORS.homes),
   [Built.Shops]: new Color(COLORS.shops),
@@ -26,14 +29,17 @@ const ROAD_LINE = new Color(COLORS.roadLine);
 export class CityLayers {
   readonly group = new Group();
   private city: City;
+  private places: PlaceView;
   private ground: Group;
   private readonly trees: Instances;
   private readonly roads: Instances;
   private readonly roadLines: Instances;
   private readonly zones: Instances;
+  private readonly buildings: Buildings;
 
-  constructor(city: City) {
+  constructor(city: City, places: PlaceView) {
     this.city = city;
+    this.places = places;
     this.ground = createGround(city);
     const tiles = city.size * city.size;
     const flat = () => new MeshLambertMaterial();
@@ -41,12 +47,13 @@ export class CityLayers {
     this.roads = new Instances(square(1, 1), flat(), tiles);
     this.roadLines = new Instances(square(0.07, 0.3), flat(), tiles * 4);
     this.zones = new Instances(square(0.92, 0.92), flat(), tiles);
-    this.group.add(this.ground, this.trees.mesh, this.roads.mesh, this.roadLines.mesh, this.zones.mesh);
+    this.buildings = new Buildings(tiles);
+    this.group.add(this.ground, this.trees.mesh, this.roads.mesh, this.roadLines.mesh, this.zones.mesh, this.buildings.group);
     this.drawAll();
   }
 
   /** Switches to a different city of the same size. */
-  show(city: City): void {
+  show(city: City, places: PlaceView): void {
     this.group.remove(this.ground);
     this.ground.traverse((part) => {
       if (part instanceof Mesh) {
@@ -55,8 +62,10 @@ export class CityLayers {
       }
     });
     this.city = city;
+    this.places = places;
     this.ground = createGround(city);
     this.group.add(this.ground);
+    this.buildings.clear();
     for (const layer of [this.trees, this.roads, this.roadLines, this.zones]) layer.clear();
     this.drawAll();
   }
@@ -96,8 +105,9 @@ export class CityLayers {
       }
     }
 
-    if (isZone(now)) this.zones.set(tile, place(x + 0.5, 0.025, z + 0.5), ZONE_COLORS[now]);
-    else this.zones.delete(tile);
+    if (now === Built.None || now === Built.Road) this.zones.delete(tile);
+    else this.zones.set(tile, place(x + 0.5, 0.025, z + 0.5), this.lotColor(tile));
+    this.buildings.draw(tile, this.city, this.places);
 
     const joined = [false, false, false, false];
     if (now === Built.Road) {
@@ -118,8 +128,21 @@ export class CityLayers {
       this.roadLines.set(key, place(x + 0.5 + dx * 0.25, 0.045, z + 0.5 + dz * 0.25, dx === 0 ? 0 : Math.PI / 2), ROAD_LINE);
     });
   }
+
+  /** Bright land is waiting for a building. Faded land touches no road, so nothing can be built there. */
+  private lotColor(tile: number): Color {
+    const zone = ZONE_COLORS[this.city.built[tile]];
+    if (!zone) return LOT;
+    if (this.places.level[tile] > 0) return lotColor.lerpColors(LOT, zone, 0.25);
+    let touchesRoad = false;
+    forEachNeighbor(tile, this.city.size, (next) => {
+      if (this.city.built[next] === Built.Road) touchesRoad = true;
+    });
+    return touchesRoad ? zone : lotColor.lerpColors(GRASS, zone, 0.4);
+  }
 }
 
+const lotColor = new Color();
 const matrix = new Matrix4();
 const position = new Vector3();
 const rotation = new Quaternion();

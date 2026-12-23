@@ -6,6 +6,11 @@ export interface ControlEvents {
   pick(hand: Hand): void;
   undo(): void;
   openCities(): void;
+  togglePause(): void;
+  /** Something on the map was clicked with an empty hand. */
+  inspect(): void;
+  /** The player moved the camera themselves. */
+  movedCamera(): void;
   toggleFps(): void;
   /** The build button went down, came up, or the drag was called off. */
   press(): void;
@@ -14,7 +19,10 @@ export interface ControlEvents {
   cancel(): boolean;
 }
 
-type Drag = { kind: 'build' } | { kind: 'pan'; grabbed: GroundPoint } | { kind: 'turn' };
+type Drag = { kind: 'build' } | { kind: 'pan'; grabbed: GroundPoint; from: { x: number; y: number }; moved: boolean } | { kind: 'turn' };
+
+/** A pointer that moves less than this many pixels is a click, not a drag. */
+const CLICK_SLOP = 5;
 
 /** Turns mouse, trackpad, and keyboard input into camera moves and building. */
 export class Controls {
@@ -26,6 +34,8 @@ export class Controls {
   private readonly keys = new Set<string>();
   private drag: Drag | null = null;
   private hand: Hand = null;
+  /** When Space went down, or 0 once it has been used to drag the map. */
+  private spaceDownAt = 0;
 
   constructor(canvas: HTMLCanvasElement, rig: CameraRig, events: ControlEvents) {
     this.canvas = canvas;
@@ -76,7 +86,10 @@ export class Controls {
     const right = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     const forward = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
     const step = CAMERA.panSpeed * seconds * (right && forward ? Math.SQRT1_2 : 1);
-    if (right || forward) this.rig.pan(right * step, forward * step);
+    if (right || forward) {
+      this.rig.pan(right * step, forward * step);
+      this.events.movedCamera();
+    }
     const yaw = held('KeyE') - held('KeyQ');
     const pitch = held('KeyR') - held('KeyF');
     if (yaw || pitch) this.rig.turn(yaw * CAMERA.turnSpeed * seconds, pitch * CAMERA.turnSpeed * 0.6 * seconds);
@@ -96,7 +109,8 @@ export class Controls {
       this.drag = { kind: 'turn' };
     } else if (event.button === 1 || this.keys.has('Space') || this.hand === null) {
       const grabbed = this.ground();
-      if (grabbed) this.drag = { kind: 'pan', grabbed };
+      this.spaceDownAt = 0;
+      if (grabbed) this.drag = { kind: 'pan', grabbed, from: { ...this.pointer! }, moved: false };
     } else if (event.button === 0) {
       this.drag = { kind: 'build' };
       this.events.press();
@@ -111,6 +125,10 @@ export class Controls {
     if (this.drag.kind === 'turn') {
       this.rig.turn(-(this.pointer.x - before.x) * CAMERA.dragTurn, (this.pointer.y - before.y) * CAMERA.dragTurn);
     } else if (this.drag.kind === 'pan') {
+      const { from } = this.drag;
+      if (!this.drag.moved && Math.hypot(this.pointer.x - from.x, this.pointer.y - from.y) < CLICK_SLOP) return;
+      if (!this.drag.moved) this.events.movedCamera();
+      this.drag.moved = true;
       this.rig.dragTo(this.drag.grabbed, ...this.screenPoint()!);
     }
   }
@@ -118,6 +136,7 @@ export class Controls {
   private up(event: PointerEvent): void {
     this.track(event);
     if (this.drag?.kind === 'build') this.events.release();
+    if (this.drag?.kind === 'pan' && !this.drag.moved && this.hand === null) this.events.inspect();
     this.drag = null;
     this.showCursor();
   }
@@ -164,6 +183,7 @@ export class Controls {
     const onButton = event.target instanceof HTMLButtonElement;
     if (event.code === 'Space' && onButton) return;
     if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
+    if (event.code === 'Space' && !event.repeat) this.spaceDownAt = performance.now();
     this.keys.add(event.code);
     this.showCursor();
   }
@@ -171,6 +191,7 @@ export class Controls {
   private keyUp(event: KeyboardEvent): void {
     // Macs send no key-up for keys released while Command is held, so let go of everything.
     if (event.key === 'Meta') this.keys.clear();
+    if (event.code === 'Space' && this.keys.has('Space') && performance.now() - this.spaceDownAt < 300) this.events.togglePause();
     this.keys.delete(event.code);
     this.showCursor();
   }

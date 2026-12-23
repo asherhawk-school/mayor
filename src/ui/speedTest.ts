@@ -60,7 +60,7 @@ export function describeStress(stage: Stage, builtTiles: number): string {
   const cost = measureFrameCost(stage);
   const { calls, triangles } = stage.drawInfo();
   return (
-    `\nFull map: ${count(builtTiles, 'tile')} built` +
+    `\nSpeed test: ${count(builtTiles, 'tile')} built` +
     `\n${cost.average.toFixed(1)} ms to draw a frame (60 fps allows 16.7)` +
     `\n${count(triangles, 'triangle')} in ${count(calls, 'draw call')}` +
     `\nNothing here is saved.`

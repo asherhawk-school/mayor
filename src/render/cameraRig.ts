@@ -79,6 +79,14 @@ export class CameraRig {
     this.view.z = this.goal.z;
   }
 
+  /** Glides to a spot on the ground. Used to follow someone. */
+  lookAt(x: number, z: number, closerThan = Infinity): void {
+    this.goal.x = x;
+    this.goal.z = z;
+    this.goal.distance = Math.min(this.goal.distance, closerThan);
+    this.limit();
+  }
+
   update(seconds: number): void {
     const step = 1 - Math.exp(-CAMERA.smoothing * seconds);
     for (const key of ['x', 'z', 'yaw', 'pitch', 'distance'] as const) {

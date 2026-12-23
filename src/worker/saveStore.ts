@@ -1,8 +1,10 @@
-import { saveInfo, type SaveInfo, type SaveRecord } from '../sim/save.ts';
+import { saveInfo, type AnySave, type SaveInfo, type SaveRecord } from '../sim/save.ts';
 
 const DATABASE = 'mayor';
-const DATABASE_VERSION = 1;
-const STORE = 'saves';
+/** 1 had only `saves`. 2 adds `info`, a small entry per save for the list of cities. */
+const DATABASE_VERSION = 2;
+const SAVES = 'saves';
+const INFO = 'info';
 
 /** Reads and writes saves in the browser's IndexedDB. */
 export class SaveStore {
@@ -10,34 +12,50 @@ export class SaveStore {
 
   private constructor(db: IDBDatabase) {
     this.db = db;
+    // Lets a newer version of the game in another tab upgrade the saves.
+    db.onversionchange = () => db.close();
   }
 
   static async open(factory: IDBFactory = indexedDB): Promise<SaveStore> {
     const request = factory.open(DATABASE, DATABASE_VERSION);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
-    return new SaveStore(await result(request));
+    request.onupgradeneeded = (event) => {
+      const { result: db, transaction } = request;
+      if (event.oldVersion < 1) db.createObjectStore(SAVES, { keyPath: 'id' });
+      const info = db.createObjectStore(INFO, { keyPath: 'id' });
+      if (event.oldVersion < 1) return;
+      const all = transaction!.objectStore(SAVES).getAll();
+      all.onsuccess = () => {
+        for (const record of all.result as AnySave[]) info.put(saveInfo(record));
+      };
+    };
+    const blocked = new Promise<never>((_, reject) => {
+      request.onblocked = () => reject(new Error('Close any other tabs with Mayor open, then reload this page.'));
+    });
+    return new SaveStore(await Promise.race([result(request), blocked]));
   }
 
   async put(record: SaveRecord): Promise<void> {
-    const transaction = this.db.transaction(STORE, 'readwrite');
-    transaction.objectStore(STORE).put(record);
+    const transaction = this.db.transaction([SAVES, INFO], 'readwrite');
+    transaction.objectStore(SAVES).put(record);
+    transaction.objectStore(INFO).put(saveInfo(record));
     await finished(transaction);
   }
 
-  get(id: string): Promise<SaveRecord | undefined> {
-    return result(this.db.transaction(STORE).objectStore(STORE).get(id));
+  get(id: string): Promise<AnySave | undefined> {
+    return result(this.db.transaction(SAVES).objectStore(SAVES).get(id));
   }
 
   async delete(id: string): Promise<void> {
-    const transaction = this.db.transaction(STORE, 'readwrite');
-    transaction.objectStore(STORE).delete(id);
+    const transaction = this.db.transaction([SAVES, INFO], 'readwrite');
+    transaction.objectStore(SAVES).delete(id);
+    transaction.objectStore(INFO).delete(id);
     await finished(transaction);
   }
 
-  /** Every save, newest first, without the maps. */
+  /** Every save, newest first, without the cities themselves. */
   async list(): Promise<SaveInfo[]> {
-    const records: SaveRecord[] = await result(this.db.transaction(STORE).objectStore(STORE).getAll());
-    return records.map(saveInfo).sort((a, b) => b.savedAt - a.savedAt);
+    const all: SaveInfo[] = await result(this.db.transaction(INFO).objectStore(INFO).getAll());
+    return all.sort((a, b) => b.savedAt - a.savedAt);
   }
 }
 

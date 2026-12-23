@@ -36,3 +36,17 @@ export function sameCity(a: City, b: City): boolean {
     Buffer.compare(a.built, b.built) === 0
   );
 }
+
+/** Deep equality for saves. Compares lists of numbers byte by byte, which is far faster than one number at a time. */
+export function sameData(a: unknown, b: unknown): boolean {
+  if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
+    const bytes = (view: ArrayBufferView) => Buffer.from(view.buffer, view.byteOffset, view.byteLength);
+    return a.constructor === b.constructor && Buffer.compare(bytes(a), bytes(b)) === 0;
+  }
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return Object.is(a, b);
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => key in b && sameData((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
+  );
+}

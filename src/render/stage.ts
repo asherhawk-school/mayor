@@ -1,9 +1,12 @@
-import { Color, DirectionalLight, Fog, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Color, ConeGeometry, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { CAMERA, COLORS } from '../config/view.ts';
 import type { City } from '../sim/city.ts';
 import type { StrokePlan, Tool } from '../sim/stroke.ts';
+import type { TripBatch } from '../sim/trips.ts';
+import type { PlaceView } from './buildings.ts';
 import { CameraRig } from './cameraRig.ts';
 import { CityLayers } from './cityLayers.ts';
+import { Crowd, type Spot } from './crowd.ts';
 import { Preview } from './preview.ts';
 
 /** Owns everything that is drawn in 3D. */
@@ -15,6 +18,13 @@ export class Stage {
   private readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.5, 600);
   private layers: CityLayers | null = null;
   private preview: Preview | null = null;
+  private crowd: Crowd | null = null;
+  private readonly marker = new Mesh(
+    new ConeGeometry(0.16, 0.34, 4).rotateX(Math.PI),
+    new MeshBasicMaterial({ color: 0xe8452f, depthTest: false }),
+  );
+  /** The time being drawn, in steps, with a fraction for the time between steps. */
+  clock = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -25,24 +35,53 @@ export class Stage {
     const sun = new DirectionalLight(0xfff3dc, 2.4);
     sun.position.set(-0.6, 1, 0.35);
     this.scene.add(new HemisphereLight(0xf4f8ff, 0xa89f86, 1.7), sun);
+    this.marker.visible = false;
+    this.marker.renderOrder = 5;
+    this.scene.add(this.marker);
     this.rig = new CameraRig(128);
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
 
-  showCity(city: City): void {
+  showCity(city: City, places: PlaceView): void {
     if (this.layers) {
-      this.layers.show(city);
+      this.layers.show(city, places);
     } else {
-      this.layers = new CityLayers(city);
+      this.layers = new CityLayers(city, places);
       this.preview = new Preview(city.size);
-      this.scene.add(this.layers.group, this.preview.group);
+      this.crowd = new Crowd(city.size);
+      this.scene.add(this.layers.group, this.preview.group, this.crowd.group);
     }
+    this.crowd!.clear();
     this.rig.reset(city.size);
   }
 
   refreshTiles(tiles: number[]): void {
     this.layers?.refresh(tiles);
+  }
+
+  addTrips(batch: TripBatch): void {
+    this.crowd?.add(batch);
+  }
+
+  /** Where a traveling person is on the map right now, or null if they are indoors. */
+  findPerson(person: number): Spot | null {
+    return this.crowd?.find(person, this.clock) ?? null;
+  }
+
+  /** The traveler under a spot on the ground, or -1. */
+  personAt(x: number, z: number): number {
+    const reach = 0.25 + this.rig.view.distance * 0.012;
+    return this.crowd?.nearest(x, z, reach, this.clock, this.rig.view) ?? -1;
+  }
+
+  /** Points at the selected person. `high` clears the roof when they are indoors. */
+  mark(spot: { x: number; z: number; high: boolean } | null): void {
+    this.marker.visible = spot !== null;
+    if (!spot) return;
+    const size = Math.max(1, this.rig.view.distance / 28);
+    this.marker.scale.setScalar(size);
+    this.marker.position.set(spot.x, (spot.high ? 1.1 : 0.55) + 0.2 * size + Math.sin(performance.now() / 260) * 0.05, spot.z);
   }
 
   showGrid(visible: boolean): void {
@@ -59,6 +98,7 @@ export class Stage {
 
   render(seconds: number): void {
     this.rig.update(seconds);
+    this.crowd?.update(this.clock, this.rig.view);
     const { x, y, z } = this.rig.position();
     this.camera.position.set(x, y, z);
     this.camera.lookAt(this.rig.view.x, 0, this.rig.view.z);

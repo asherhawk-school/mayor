@@ -24,7 +24,7 @@ const TOOLS: ToolButton[] = [
     hand: null,
     label: 'Look',
     price: 'Move map',
-    hint: 'Drag to move the map. Pick a tool to start building.',
+    hint: 'Drag to move the map. Click a person, car, or building to look closer.',
     icon: '<path d="M13 2v22M2 13h22M13 2l-3 3.5M13 2l3 3.5M13 24l-3-3.5M13 24l3-3.5M2 13l3.5-3M2 13l3.5 3M24 13l-3.5-3M24 13l-3.5 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   },
   {

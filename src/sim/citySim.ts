@@ -52,6 +52,11 @@ export class CitySim {
     return { ok: true, tiles: plan.tiles, cost: plan.cost };
   }
 
+  /** After this, nothing before now can be undone. */
+  forget(): void {
+    this.edits.length = 0;
+  }
+
   /** Reverses the last edit and gives its cost back. Returns the tiles that changed. */
   undo(): number[] | null {
     const edit = this.edits.pop();

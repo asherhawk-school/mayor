@@ -3,16 +3,51 @@
  * same seed gives the same result in every browser and in Node.
  */
 
-/** A repeatable stream of numbers from 0 (included) to 1 (not included). */
-export function createRng(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
+/** The simulation's own dice. `state` is saved with the city, so a loaded city carries on the same way. */
+export class Dice {
+  state: number;
+
+  constructor(seed: number) {
+    this.state = seed >>> 0;
+  }
+
+  /** From 0 (included) to 1 (not included). */
+  roll(): number {
+    this.state = (this.state + 0x6d2b79f5) >>> 0;
+    let t = this.state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  }
+
+  chance(probability: number): boolean {
+    return this.roll() < probability;
+  }
+
+  /** A whole number from 0 up to, but not including, `limit`. */
+  below(limit: number): number {
+    return Math.floor(this.roll() * limit);
+  }
+
+  between(low: number, high: number): number {
+    return low + this.roll() * (high - low);
+  }
+
+  pick<T>(items: ArrayLike<T>): T {
+    return items[this.below(items.length)];
+  }
+
+  /** Rounds up or down at random so the average comes out right: 2.3 is 3 about 30% of the time. */
+  round(value: number): number {
+    const whole = Math.floor(value);
+    return whole + (this.roll() < value - whole ? 1 : 0);
+  }
+}
+
+/** A repeatable stream of numbers from 0 (included) to 1 (not included). */
+export function createRng(seed: number): () => number {
+  const dice = new Dice(seed);
+  return () => dice.roll();
 }
 
 /** A repeatable number from 0 to 1 for one grid point. */

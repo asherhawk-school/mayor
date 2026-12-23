@@ -9,3 +9,11 @@ const scope = self as unknown as {
 
 const host = new SimHost((message) => scope.postMessage(message), () => SaveStore.open());
 scope.onmessage = (event) => void host.receive(event.data);
+
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  // A gap over a second means the tab was asleep. The city waits rather than rushing to catch up.
+  host.elapse(Math.min(1, (now - last) / 1000));
+  last = now;
+}, 25);

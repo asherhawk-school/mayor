@@ -5,6 +5,13 @@ export function byId<T extends HTMLElement>(id: string): T {
   return element as T;
 }
 
+type Props<T> = Partial<Omit<T, 'style' | 'dataset'>>;
+
+/** Makes an element and sets its properties. */
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props<HTMLElementTagNameMap[K]> = {}): HTMLElementTagNameMap[K] {
+  return Object.assign(document.createElement(tag), props);
+}
+
 export function dollars(amount: number): string {
   return `${amount < 0 ? '-' : ''}$${Math.abs(Math.round(amount)).toLocaleString('en-US')}`;
 }

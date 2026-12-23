@@ -1,22 +1,35 @@
+import { BALANCE } from '../config/balance.ts';
 import { SAVES } from '../config/view.ts';
-import { createCity, copyCity, type City } from '../sim/city.ts';
-import { CitySim } from '../sim/citySim.ts';
-import { makeSave, readSave, type SaveRecord } from '../sim/save.ts';
+import { copyCity, createCity } from '../sim/city.ts';
+import { describePerson, describePlace } from '../sim/describe.ts';
+import { makeSave, readSave, type SaveInfo, type SaveRecord } from '../sim/save.ts';
 import { fillCity } from '../sim/stress.ts';
-import type { FromSim, ToSim } from './protocol.ts';
+import { foundTown, layOutTown } from '../sim/town.ts';
+import { TripLog } from '../sim/trips.ts';
+import { World } from '../sim/world.ts';
+import type { FromSim, PanelRequest, PlaceChanges, ToSim } from './protocol.ts';
 import type { SaveStore } from './saveStore.ts';
+
+const STEPS_PER_SECOND = (24 * 60) / BALANCE.time.minutesPerStep / BALANCE.time.secondsPerDay;
 
 /**
  * Runs the simulation, answers the page, and keeps the city saved. It knows
  * nothing about being in a worker, so tests can run it directly.
  */
 export class SimHost {
+  world!: World;
   private readonly post: (message: FromSim) => void;
   private readonly openStore: () => Promise<SaveStore>;
   /** Null when this browser will not let us save, or in a stress test. */
   private store: SaveStore | null = null;
-  private sim!: CitySim;
   private cityKey = 0;
+
+  private speed = 0;
+  /** Part of a step that has not happened yet. */
+  private owed = 0;
+  private panel: PanelRequest | null = null;
+  private sincePanel = 0;
+  private sinceSave = 0;
 
   /** Where the open city autosaves. */
   private autosaveId = '';
@@ -47,16 +60,36 @@ export class SimHost {
     while (this.autosaving) await this.autosaving;
   }
 
+  /** Call often, with the real time since the last call. Runs as many steps as are due. */
+  elapse(seconds: number): void {
+    if (!this.world) return;
+    this.sincePanel += seconds;
+    if (this.speed > 0) {
+      // If the computer cannot keep up, the city slows down instead of falling further behind.
+      this.owed = Math.min(this.owed + seconds * STEPS_PER_SECOND * this.speed, 4);
+      const steps = Math.floor(this.owed);
+      this.owed -= steps;
+      for (let i = 0; i < steps; i++) this.world.advance();
+      if (steps > 0) this.tick();
+      this.sinceSave += seconds;
+      if (this.sinceSave >= SAVES.autosaveSeconds) this.autosave();
+    }
+    if (this.sincePanel >= 0.25) this.sendPanel();
+  }
+
   private async handle(message: ToSim): Promise<void> {
     switch (message.type) {
       case 'start':
         return this.start(message.newSeed, message.stress);
       case 'new-city':
         await this.finishAutosave();
-        return this.open(createCity(message.seed, message.name), newAutosaveId(), true);
+        return this.open(foundTown(message.seed, message.name), newAutosaveId(), true);
+      case 'speed':
+        this.speed = message.speed;
+        return;
       case 'stroke': {
         if (message.cityKey !== this.cityKey) return;
-        const outcome = this.sim.apply(message.stroke);
+        const outcome = this.world.apply(message.stroke);
         if (outcome.ok) this.tilesChanged(outcome.tiles);
         else if (outcome.reason === 'money') this.post({ type: 'refused', reason: 'money', shortBy: outcome.shortBy });
         else if (outcome.reason === 'blocked') this.post({ type: 'refused', reason: 'blocked', shortBy: 0 });
@@ -64,25 +97,30 @@ export class SimHost {
       }
       case 'undo': {
         if (message.cityKey !== this.cityKey) return;
-        const tiles = this.sim.undo();
+        const tiles = this.world.undo();
         if (tiles) this.tilesChanged(tiles);
         return;
       }
+      case 'panel':
+        this.panel = message.panel;
+        return this.sendPanel();
       case 'save': {
-        const name = message.name.trim() || this.sim.city.name;
+        const name = message.name.trim() || this.world.city.name;
         await this.storeOrThrow().put(this.record('manual', newId('manual'), name));
         this.post({ type: 'notice', tone: 'good', text: `Saved "${name}".` });
         return this.listSaves();
       }
+      case 'save-now':
+        return this.autosave();
       case 'list-saves':
         return this.listSaves();
       case 'load': {
         const record = await this.storeOrThrow().get(message.id);
         if (!record) throw new Error('That save no longer exists.');
-        const city = readSave(record);
+        const world = readSave(record);
         await this.finishAutosave();
         // A named save is a snapshot: playing on from it gets its own autosave, so the snapshot stays as it was.
-        this.open(city, record.kind === 'auto' ? record.id : newAutosaveId(), false);
+        this.open(world, record.kind === 'auto' ? record.id : newAutosaveId(), false);
         return this.listSaves();
       }
       case 'delete-save':
@@ -92,12 +130,17 @@ export class SimHost {
     }
   }
 
-  private async start(newSeed: number, stress: boolean): Promise<void> {
+  private async start(newSeed: number, stress: 'people' | 'map' | null): Promise<void> {
     if (stress) {
-      const city = createCity(newSeed, 'Speed test');
-      fillCity(city);
-      this.open(city, '', false);
-      this.post({ type: 'autosave', state: 'off' });
+      let world: World;
+      if (stress === 'people') {
+        world = layOutTown(3, 5000);
+      } else {
+        const city = createCity(newSeed, 'Full map');
+        fillCity(city);
+        world = new World(city);
+      }
+      this.open(world, '', false);
       return;
     }
     try {
@@ -111,29 +154,71 @@ export class SimHost {
       const why = error instanceof Error ? error.message : String(error);
       this.post({ type: 'notice', tone: 'bad', text: `Could not open your last city. ${why}` });
     }
-    this.open(createCity(newSeed), newAutosaveId(), true);
+    this.open(foundTown(newSeed), newAutosaveId(), true);
   }
 
-  private open(city: City, autosaveId: string, isNew: boolean): void {
-    this.sim = new CitySim(city);
+  private open(world: World, autosaveId: string, isNew: boolean): void {
+    this.world = world;
+    world.trips = new TripLog();
     this.autosaveId = autosaveId;
     this.cityKey++;
     this.needsTidying = true;
-    this.post({ type: 'city', cityKey: this.cityKey, city: copyCity(city), isNew });
+    this.owed = 0;
+    this.panel = null;
+    world.changedPlaces.clear();
+    const all = [...world.places.level.keys()].filter((tile) => world.places.level[tile] > 0);
+    this.post({ type: 'city', cityKey: this.cityKey, city: copyCity(world.city), places: this.placeChanges(all), step: world.step, isNew });
+    this.tick();
     this.autosave();
   }
 
   private tilesChanged(tiles: number[]): void {
-    const { city, undoCount } = this.sim;
+    const { city } = this.world;
     this.post({
       type: 'tiles',
       tiles,
       terrain: Uint8Array.from(tiles, (tile) => city.terrain[tile]),
       built: Uint8Array.from(tiles, (tile) => city.built[tile]),
-      money: city.money,
-      undoCount,
     });
+    this.tick();
     this.autosave();
+  }
+
+  private tick(): void {
+    const { world } = this;
+    const changed = [...world.changedPlaces];
+    world.changedPlaces.clear();
+    this.post({
+      type: 'tick',
+      step: world.step,
+      money: world.city.money,
+      population: world.people.count,
+      undoCount: world.undoCount,
+      trips: world.trips?.take() ?? null,
+      places: changed.length > 0 ? this.placeChanges(changed) : null,
+    });
+  }
+
+  private placeChanges(tiles: number[]): PlaceChanges {
+    const { places } = this.world;
+    return {
+      tiles: Uint16Array.from(tiles),
+      kind: Uint8Array.from(tiles, (tile) => places.kind[tile]),
+      level: Uint8Array.from(tiles, (tile) => places.level[tile]),
+    };
+  }
+
+  private sendPanel(): void {
+    this.sincePanel = 0;
+    const { panel, world } = this;
+    if (!panel) return;
+    if (panel.kind === 'person') {
+      if (world.people.alive[panel.id]) return this.post({ type: 'panel', data: { kind: 'person', person: describePerson(world, panel.id) } });
+      this.panel = null;
+      this.post({ type: 'panel-gone', text: 'They no longer live here.' });
+    } else {
+      this.post({ type: 'panel', data: { kind: 'place', place: describePlace(world, panel.tile) } });
+    }
   }
 
   private async listSaves(): Promise<void> {
@@ -146,6 +231,7 @@ export class SimHost {
    */
   private autosave(): void {
     this.changed = true;
+    this.sinceSave = 0;
     if (this.autosaving) return;
     if (!this.store) {
       this.post({ type: 'autosave', state: 'off' });
@@ -160,7 +246,7 @@ export class SimHost {
       while (this.changed || this.needsTidying) {
         if (this.changed) {
           this.changed = false;
-          await store.put(this.record('auto', this.autosaveId, this.sim.city.name));
+          await store.put(this.record('auto', this.autosaveId, this.world.city.name));
         } else {
           this.needsTidying = false;
           await this.deleteOldAutosaves(store);
@@ -183,10 +269,10 @@ export class SimHost {
     while (this.autosaving) await this.autosaving;
   }
 
-  private record(kind: SaveRecord['kind'], id: string, name: string): SaveRecord {
+  private record(kind: SaveInfo['kind'], id: string, name: string): SaveRecord {
     // Always later than the last save, so "newest" is never a tie.
     this.lastSavedAt = Math.max(Date.now(), this.lastSavedAt + 1);
-    return makeSave(this.sim.city, { id, kind, name, savedAt: this.lastSavedAt });
+    return makeSave(this.world, { id, kind, name, savedAt: this.lastSavedAt });
   }
 
   private storeOrThrow(): SaveStore {
@@ -195,7 +281,7 @@ export class SimHost {
   }
 }
 
-function newId(kind: SaveRecord['kind']): string {
+function newId(kind: SaveInfo['kind']): string {
   return `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 

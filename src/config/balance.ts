@@ -1,9 +1,4 @@
-/**
- * Every tunable game number lives here. All of them are starting values.
- *
- * Stage 1 reads only `map`, `money.start`, `build`, and `undoLimit`. The rest
- * are copied from mayor-plan.md so later stages have one place to look.
- */
+/** Every tunable game number lives here. All of them are starting values. */
 export const BALANCE = {
   map: {
     size: 128,
@@ -36,14 +31,42 @@ export const BALANCE = {
 
   undoLimit: 200,
 
-  // ---- Not used until later stages ----
-
   time: {
     secondsPerDay: 60,
     speeds: [0, 1, 3, 10],
     daysPerYear: 12,
     yearsPerElection: 4,
     minutesPerStep: 10,
+  },
+
+  /** Lists run from level 1 to level 3: small, medium, and tall buildings. */
+  buildings: {
+    /** Households that fit. A crowded building can hold half as many again. */
+    homeUnits: [2, 8, 20],
+    shopJobs: [6, 14, 30],
+    factoryJobs: [12, 24, 48],
+    /** Jobs open on the first day. */
+    shopStartJobs: 3,
+    factoryStartJobs: 6,
+    schoolSeats: 150,
+  },
+
+  travel: {
+    walkMinutesPerTile: 4,
+    driveMinutesPerTile: 2,
+    /** Getting in and out of the car. */
+    parkingMinutes: 4,
+    /** Trips up to this many tiles are walked. */
+    walkTiles: 5,
+    childWalkTiles: 8,
+    /** Cars one road tile can take in a step before it slows down. */
+    roadCapacity: 14,
+    /** How much of the recent traffic is still on the road one step later. */
+    flowKept: 0.7,
+    /** Share of remembered routes planned again each day. */
+    replanPerDay: 0.05,
+    /** New routes worked out per step, so a rush hour cannot freeze the game. */
+    routesPerStep: 60,
   },
 
   dailyCost: {
@@ -65,7 +88,23 @@ export const BALANCE = {
     bankruptMonths: 3,
   },
 
-  residents: { maxFriends: 6, maxMemories: 12 },
+  residents: {
+    maxFriends: 6,
+    maxMemories: 12,
+    adultAge: 18,
+    schoolAge: 5,
+    retireAge: 66,
+    /** Steps of 10 minutes. */
+    sleepSteps: 48,
+    workSteps: 48,
+    schoolSteps: 42,
+    /** Shift starts: 8:00, 15:00, and 22:00, and how many workers have each. */
+    shiftStart: [48, 90, 132],
+    shiftShare: [0.78, 0.13, 0.09],
+    /** Bedtime comes this long before the next shift. */
+    bedBeforeShift: [60, 78, 84],
+    dayOffChance: 1 / 7,
+  },
 
   happinessWeights: {
     housing: 20,

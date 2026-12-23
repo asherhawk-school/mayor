@@ -1,9 +1,9 @@
 /** Camera, color, and save settings. These change how the game looks and feels, not how it plays. */
 export const CAMERA = {
   fov: 45,
-  minDistance: 9,
+  minDistance: 6,
   maxDistance: 165,
-  startDistance: 58,
+  startDistance: 34,
   /** Radians above the horizon. */
   minPitch: 0.56,
   maxPitch: 1.45,
@@ -42,9 +42,22 @@ export const COLORS = {
   remove: 0xfaf6ea,
   blocked: 0xd3372b,
   grid: 0x2c3b33,
+  park: 0x7fb069,
+  service: 0xe8e2d4,
+  lot: 0xc9c7ab,
 } as const;
 
 export const SAVES = {
   /** Oldest autosaves beyond this many cities are deleted. Named saves are never deleted for you. */
   maxAutosaves: 10,
+  /** While time is running. Every change you make is also saved right away. */
+  autosaveSeconds: 10,
+} as const;
+
+/** How many moving things are drawn at once. Only those near the middle of the view are shown. */
+export const CROWD = {
+  maxPeople: 300,
+  maxCars: 900,
+  /** People are too small to see from farther away than this. */
+  peopleDistance: 75,
 } as const;
